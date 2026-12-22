@@ -1,0 +1,478 @@
+import { randomBytes, randomUUID } from 'node:crypto'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { getEmailConfig } from './config'
+import { renderEmail } from './templates'
+import { sendEmail } from './transport'
+import type {
+  EmailConfig,
+  EmailKind,
+  EmailLogRow,
+  NotificationDocumentType,
+  SupportCategory,
+  TransportName,
+} from './types'
+
+export function createAdminClient(): SupabaseClient {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+
+  if (!url || !serviceKey) {
+    throw new Error('Supabase admin credentials are not configured.')
+  }
+
+  return createClient(url, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+}
+
+type DeliverResult = { status: 'sent' | 'failed'; error?: string }
+
+async function deliverRow(row: EmailLogRow, config: EmailConfig): Promise<DeliverResult> {
+  const admin = createAdminClient()
+  const rendered = renderEmail(row.kind, row.metadata ?? {}, config)
+  const result = await sendEmail({
+    transport: row.transport,
+    to: row.to_email,
+    replyTo: row.reply_to ?? undefined,
+    subject: rendered.subject,
+    html: rendered.html,
+    text: rendered.text,
+  })
+
+  const attempts = (row.attempts ?? 0) + 1
+  const now = new Date().toISOString()
+
+  if (result.ok) {
+    const { error } = await admin
+      .from('email_logs')
+      .update({
+        status: 'sent',
+        attempts,
+        subject: rendered.subject,
+        provider_message_id: result.messageId || null,
+        last_error: null,
+        sent_at: now,
+        updated_at: now,
+      })
+      .eq('id', row.id)
+
+    if (error) console.error('[v0] Failed to mark email as sent', row.id, error.message)
+    return { status: 'sent' }
+  }
+
+  const { error } = await admin
+    .from('email_logs')
+    .update({
+      status: 'failed',
+      attempts,
+      subject: rendered.subject,
+      last_error: result.error,
+      updated_at: now,
+    })
+    .eq('id', row.id)
+
+  if (error) console.error('[v0] Failed to mark email as failed', row.id, error.message)
+  return { status: 'failed', error: result.error }
+}
+
+type QueueEmailInput = {
+  dedupeKey: string
+  userId: string | null
+  kind: EmailKind
+  transport: TransportName
+  to: string
+  replyTo: string | null
+  metadata: Record<string, unknown>
+}
+
+async function insertAndDeliver(input: QueueEmailInput, config: EmailConfig): Promise<DeliverResult & { duplicate?: boolean }> {
+  const admin = createAdminClient()
+  const rendered = renderEmail(input.kind, input.metadata, config)
+
+  const { data, error } = await admin
+    .from('email_logs')
+    .insert({
+      dedupe_key: input.dedupeKey,
+      user_id: input.userId,
+      kind: input.kind,
+      transport: input.transport,
+      to_email: input.to,
+      reply_to: input.replyTo,
+      subject: rendered.subject,
+      status: 'pending',
+      metadata: input.metadata,
+    })
+    .select('*')
+    .single()
+
+  if (error) {
+    if (error.code === '23505') return { status: 'failed', duplicate: true, error: 'This email was already queued.' }
+    console.error('[v0] Failed to queue email', input.kind, error.message)
+    return { status: 'failed', error: error.message }
+  }
+
+  return deliverRow(data as EmailLogRow, config)
+}
+
+export type WelcomeResult = {
+  status: 'sent' | 'already_sent' | 'in_progress' | 'failed'
+  error?: string
+}
+
+export async function sendWelcomeOnce(input: { userId: string; email: string; firstName?: string }): Promise<WelcomeResult> {
+  const config = getEmailConfig()
+  const admin = createAdminClient()
+  const metadata = { firstName: input.firstName?.trim().slice(0, 60) ?? '' }
+  const dedupeKey = `welcome:${input.userId}`
+
+  const { data: inserted, error } = await admin
+    .from('email_logs')
+    .insert({
+      dedupe_key: dedupeKey,
+      user_id: input.userId,
+      kind: 'welcome',
+      transport: 'noreply',
+      to_email: input.email,
+      reply_to: config.supportEmail,
+      subject: renderEmail('welcome', metadata, config).subject,
+      status: 'pending',
+      metadata,
+    })
+    .select('*')
+    .single()
+
+  if (error) {
+    if (error.code !== '23505') {
+      console.error('[v0] Failed to queue welcome email', error.message)
+      return { status: 'failed', error: 'Could not queue the welcome email.' }
+    }
+
+    const { data: existing } = await admin.from('email_logs').select('*').eq('dedupe_key', dedupeKey).maybeSingle()
+    if (!existing) return { status: 'failed', error: 'Could not load the welcome email record.' }
+
+    const row = existing as EmailLogRow
+    if (row.status === 'sent') return { status: 'already_sent' }
+    if (row.status === 'pending' && Date.now() - new Date(row.updated_at).getTime() < 60_000) {
+      return { status: 'in_progress' }
+    }
+
+    const retried = await deliverRow(row, config)
+    return retried.status === 'sent' ? { status: 'sent' } : { status: 'failed', error: retried.error }
+  }
+
+  const result = await deliverRow(inserted as EmailLogRow, config)
+  return result.status === 'sent' ? { status: 'sent' } : { status: 'failed', error: result.error }
+}
+
+export type ProcessQueueResult =
+  | { ok: true; processed: number; sent: number; failed: number; remaining: number }
+  | { ok: false; error: string; processed: 0; sent: 0; failed: 0; remaining: 0 }
+
+export async function processEmailQueue(limit = 10): Promise<ProcessQueueResult> {
+  const admin = createAdminClient()
+  const config = getEmailConfig()
+  const safeLimit = Math.min(Math.max(1, Math.floor(limit)), 25)
+
+  const { data, error } = await admin
+    .from('email_logs')
+    .select('*')
+    .eq('status', 'pending')
+    .order('created_at', { ascending: true })
+    .limit(safeLimit)
+
+  if (error) {
+    return { ok: false, error: error.message, processed: 0, sent: 0, failed: 0, remaining: 0 }
+  }
+
+  const rows = (data ?? []) as EmailLogRow[]
+  let sent = 0
+  let failed = 0
+
+  for (const row of rows) {
+    const result = await deliverRow(row, config)
+    if (result.status === 'sent') sent += 1
+    else failed += 1
+  }
+
+  const { count } = await admin.from('email_logs').select('id', { count: 'exact', head: true }).eq('status', 'pending')
+
+  return { ok: true, processed: rows.length, sent, failed, remaining: count ?? 0 }
+}
+
+export type RetryResult = { status: 'sent' | 'already_sent' | 'failed' | 'not_found'; error?: string }
+
+export async function retryEmailLog(id: string): Promise<RetryResult> {
+  const config = getEmailConfig()
+  const admin = createAdminClient()
+
+  const { data: existing, error: fetchError } = await admin.from('email_logs').select('*').eq('id', id).maybeSingle()
+  if (fetchError) return { status: 'failed', error: fetchError.message }
+  if (!existing) return { status: 'not_found' }
+
+  const row = existing as EmailLogRow
+  if (row.status === 'sent') return { status: 'already_sent' }
+
+  const reset = await admin
+    .from('email_logs')
+    .update({ status: 'pending', last_error: null, updated_at: new Date().toISOString() })
+    .eq('id', row.id)
+    .eq('status', row.status)
+    .select('*')
+    .maybeSingle()
+
+  if (reset.error) return { status: 'failed', error: reset.error.message }
+  if (!reset.data) return { status: 'failed', error: 'This email is already being processed. Refresh and check its status.' }
+
+  const result = await deliverRow(reset.data as EmailLogRow, config)
+  return result.status === 'sent' ? { status: 'sent' } : { status: 'failed', error: result.error }
+}
+
+type AuthUserSummary = { id: string; email: string; firstName: string }
+
+async function listConfirmedUsers(admin: SupabaseClient): Promise<{ users: AuthUserSummary[]; unconfirmed: number }> {
+  const users: AuthUserSummary[] = []
+  let unconfirmed = 0
+  const perPage = 1000
+
+  for (let page = 1; page <= 50; page += 1) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage })
+    if (error) throw new Error(error.message)
+
+    const batch = data.users ?? []
+    for (const user of batch) {
+      const email = user.email?.trim()
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) continue
+      if (!user.email_confirmed_at && !user.confirmed_at) {
+        unconfirmed += 1
+        continue
+      }
+      const metadata = (user.user_metadata ?? {}) as { first_name?: unknown }
+      const firstName = typeof metadata.first_name === 'string' ? metadata.first_name.trim().slice(0, 60) : ''
+      users.push({ id: user.id, email, firstName })
+    }
+
+    if (batch.length < perPage) break
+  }
+
+  return { users, unconfirmed }
+}
+
+export type PublishInput = {
+  documentType: NotificationDocumentType
+  version: string
+  title: string
+  summary: string
+  changes: string[]
+  changeLevel: 'routine' | 'material'
+  effectiveDate: string
+  body?: string
+  ctaLabel?: string
+  ctaUrl?: string
+  publishedBy: string
+}
+
+export type PublishResult =
+  | { ok: true; versionId: string; kind: EmailKind; queued: number; skipped: number; unconfirmed: number; totalUsers: number }
+  | { ok: false; error: string }
+
+export async function publishNotification(input: PublishInput): Promise<PublishResult> {
+  const admin = createAdminClient()
+  const config = getEmailConfig()
+
+  const kind: EmailKind =
+    input.documentType === 'privacy_policy'
+      ? 'privacy_update'
+      : input.documentType === 'terms_of_service'
+        ? 'terms_update'
+        : 'announcement'
+
+  const prefColumn =
+    input.documentType === 'privacy_policy'
+      ? 'policy_updates'
+      : input.documentType === 'terms_of_service'
+        ? 'terms_updates'
+        : 'product_updates'
+
+  const { data: versionRow, error: versionError } = await admin
+    .from('notification_versions')
+    .insert({
+      document_type: input.documentType,
+      version: input.version,
+      title: input.title,
+      summary: input.summary,
+      changes: input.changes,
+      change_level: input.changeLevel,
+      effective_date: input.effectiveDate,
+      published_at: new Date().toISOString(),
+      published_by: input.publishedBy,
+    })
+    .select('*')
+    .single()
+
+  if (versionError) {
+    if (versionError.code === '23505') {
+      return { ok: false, error: `Version ${input.version} was already published for this document.` }
+    }
+    return { ok: false, error: versionError.message }
+  }
+
+  const versionId = String(versionRow.id)
+
+  try {
+    const { users, unconfirmed } = await listConfirmedUsers(admin)
+
+    const { data: prefRows, error: prefError } = await admin
+      .from('notification_preferences')
+      .select('user_id, product_updates, policy_updates, terms_updates')
+    if (prefError) console.error('[v0] Failed to load notification preferences', prefError.message)
+
+    const prefMap = new Map<string, boolean>()
+    for (const row of prefRows ?? []) {
+      const record = row as { user_id: string; product_updates: boolean; policy_updates: boolean; terms_updates: boolean }
+      prefMap.set(record.user_id, Boolean(record[prefColumn]))
+    }
+
+    const baseMetadata = {
+      versionId,
+      documentType: input.documentType,
+      version: input.version,
+      title: input.title,
+      summary: input.summary,
+      changes: input.changes,
+      changeLevel: input.changeLevel,
+      effectiveDate: input.effectiveDate,
+      ...(input.documentType === 'announcement'
+        ? { highlights: input.changes, body: input.body ?? '', ctaLabel: input.ctaLabel ?? '', ctaUrl: input.ctaUrl ?? '' }
+        : {}),
+    }
+
+    const subject = renderEmail(kind, baseMetadata, config).subject
+    const eligible = users.filter((user) => prefMap.get(user.id) !== false)
+    const skipped = users.length - eligible.length
+
+    const rows = eligible.map((user) => ({
+      dedupe_key: `${input.documentType}:${input.version}:${user.id}`,
+      user_id: user.id,
+      kind,
+      transport: 'noreply',
+      to_email: user.email,
+      reply_to: config.supportEmail,
+      subject,
+      status: 'pending',
+      metadata: { ...baseMetadata, firstName: user.firstName },
+    }))
+
+    for (let index = 0; index < rows.length; index += 200) {
+      const chunk = rows.slice(index, index + 200)
+      const { error: insertError } = await admin
+        .from('email_logs')
+        .upsert(chunk, { onConflict: 'dedupe_key', ignoreDuplicates: true })
+      if (insertError) throw new Error(insertError.message)
+    }
+
+    return { ok: true, versionId, kind, queued: rows.length, skipped, unconfirmed, totalUsers: users.length }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Could not queue notification emails.'
+    console.error('[v0] Notification queueing failed, rolling back version row', message)
+    await admin.from('notification_versions').delete().eq('id', versionId)
+    return { ok: false, error: message }
+  }
+}
+
+export type TestEmailResult = { ok: true } | { ok: false; error: string }
+
+export async function sendTestEmail(input: { transport: TransportName; recipient: string; requestedBy: string }): Promise<TestEmailResult> {
+  const config = getEmailConfig()
+  const result = await insertAndDeliver(
+    {
+      dedupeKey: `test:${input.transport}:${randomUUID()}`,
+      userId: null,
+      kind: 'test',
+      transport: input.transport,
+      to: input.recipient,
+      replyTo: null,
+      metadata: {
+        transport: input.transport,
+        recipient: input.recipient,
+        requestedBy: input.requestedBy,
+        sentAt: new Date().toISOString(),
+      },
+    },
+    config,
+  )
+
+  return result.status === 'sent' ? { ok: true } : { ok: false, error: result.error ?? 'The test email could not be sent.' }
+}
+
+export type SupportTicketEmail = {
+  referenceId: string
+  name: string
+  email: string
+  subject: string
+  category: SupportCategory
+  message: string
+  userId: string | null
+  createdAt: string
+}
+
+export type SupportEmailResult = {
+  supportNotified: boolean
+  supportError?: string
+  acknowledgementSent: boolean
+  acknowledgementError?: string
+}
+
+export async function sendSupportEmails(ticket: SupportTicketEmail): Promise<SupportEmailResult> {
+  const config = getEmailConfig()
+
+  const notification = await insertAndDeliver(
+    {
+      dedupeKey: `support-notify:${ticket.referenceId}`,
+      userId: ticket.userId,
+      kind: 'support_notification',
+      transport: 'support',
+      to: config.supportEmail,
+      replyTo: ticket.email,
+      metadata: { ...ticket },
+    },
+    config,
+  )
+
+  const acknowledgement = await insertAndDeliver(
+    {
+      dedupeKey: `support-ack:${ticket.referenceId}`,
+      userId: ticket.userId,
+      kind: 'support_acknowledgement',
+      transport: 'noreply',
+      to: ticket.email,
+      replyTo: config.supportEmail,
+      metadata: {
+        name: ticket.name,
+        referenceId: ticket.referenceId,
+        subject: ticket.subject,
+        category: ticket.category,
+        message: ticket.message,
+      },
+    },
+    config,
+  )
+
+  return {
+    supportNotified: notification.status === 'sent',
+    supportError: notification.status === 'sent' ? undefined : notification.error,
+    acknowledgementSent: acknowledgement.status === 'sent',
+    acknowledgementError: acknowledgement.status === 'sent' ? undefined : acknowledgement.error,
+  }
+}
+
+const REFERENCE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+
+export function createSupportReference(date = new Date()): string {
+  const stamp = `${date.getUTCFullYear()}${String(date.getUTCMonth() + 1).padStart(2, '0')}${String(date.getUTCDate()).padStart(2, '0')}`
+  const bytes = randomBytes(6)
+  let code = ''
+  for (let index = 0; index < 6; index += 1) {
+    code += REFERENCE_ALPHABET[bytes[index] % REFERENCE_ALPHABET.length]
+  }
+  return `KH-${stamp}-${code}`
+}

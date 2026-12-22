@@ -70,6 +70,8 @@ export function LoginForm() {
       }
 
       clearGuestMode()
+      // Sends the welcome email once per account; the endpoint ignores repeat calls.
+      void fetch('/api/email/welcome', { method: 'POST' }).catch(() => {})
       router.replace('/home')
       router.refresh()
     } catch {

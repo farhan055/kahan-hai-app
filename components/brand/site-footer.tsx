@@ -43,6 +43,10 @@ export function SiteFooter({ variant = 'page', className }: SiteFooterProps) {
                 ·
               </span>
               <FooterLink href="/terms-of-service">Terms of Service</FooterLink>
+              <span aria-hidden className="text-border">
+                ·
+              </span>
+              <FooterLink href="/contact">Contact</FooterLink>
             </nav>
             <p className="text-xs leading-relaxed text-muted-foreground">
               © {year} Kahan Hai?. All rights reserved.
@@ -66,6 +70,10 @@ export function SiteFooter({ variant = 'page', className }: SiteFooterProps) {
             ·
           </span>
           <FooterLink href="/terms-of-service">Terms of Service</FooterLink>
+          <span aria-hidden className="text-border">
+            ·
+          </span>
+          <FooterLink href="/contact">Contact</FooterLink>
         </nav>
         <p className="text-xs leading-relaxed text-muted-foreground">
           © {year} Kahan Hai?. All rights reserved.

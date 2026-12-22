@@ -133,6 +133,7 @@ export function SignupForm() {
 
       if (data.session) {
         clearGuestMode()
+        void fetch('/api/email/welcome', { method: 'POST' }).catch(() => {})
         setSuccess('Account created. Opening your dashboard…')
         window.setTimeout(() => {
           router.replace('/home')

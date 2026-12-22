@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { sendWelcomeOnce } from '@/lib/email/send'
 import { createClient } from '@/lib/supabase/server'
 
 function isRecoverySession(accessToken?: string) {
@@ -27,6 +28,21 @@ export async function GET(request: NextRequest) {
       if (type === 'recovery' || isRecoverySession(data.session?.access_token)) {
         return NextResponse.redirect(`${origin}/auth/reset-password`)
       }
+
+      const user = data.session?.user
+      if (user?.email) {
+        try {
+          const metadata = (user.user_metadata ?? {}) as { first_name?: unknown }
+          await sendWelcomeOnce({
+            userId: user.id,
+            email: user.email,
+            firstName: typeof metadata.first_name === 'string' ? metadata.first_name : '',
+          })
+        } catch (welcomeError) {
+          console.error('[v0] Welcome email failed after confirmation', welcomeError)
+        }
+      }
+
       return NextResponse.redirect(`${origin}${next}`)
     }
   }

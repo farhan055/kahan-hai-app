@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ChevronDown, LogOut, Settings, SlidersHorizontal, UserPlus, UserRound } from 'lucide-react'
+import { Bell, ChevronDown, LifeBuoy, LogOut, Settings, SlidersHorizontal, UserPlus, UserRound } from 'lucide-react'
 import { useAppData } from '@/components/providers/app-data-provider'
 import { clearGuestMode } from '@/lib/auth/guest'
 import { initialsOf } from '@/lib/items'
@@ -144,6 +144,23 @@ export function ProfileMenu() {
             Preferences
           </Link>
 
+          {!isGuest ? (
+            <Link
+              href="/notifications"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className={MENU_ITEM_CLASSES}
+            >
+              <Bell className="size-4 text-muted-foreground" aria-hidden />
+              Email notifications
+            </Link>
+          ) : null}
+
+          <Link href="/contact" role="menuitem" onClick={() => setOpen(false)} className={MENU_ITEM_CLASSES}>
+            <LifeBuoy className="size-4 text-muted-foreground" aria-hidden />
+            Contact &amp; support
+          </Link>
+
           {isGuest ? (
             <Link href="/auth/sign-up" role="menuitem" onClick={() => setOpen(false)} className={MENU_ITEM_CLASSES}>
               <UserPlus className="size-4 text-muted-foreground" aria-hidden />
@@ -185,6 +202,17 @@ export function ProfileMenu() {
               className="rounded-md px-1.5 py-1 text-xs font-semibold text-muted-foreground transition-colors hover:text-primary hover:underline"
             >
               Terms of Service
+            </Link>
+            <span aria-hidden className="text-border">
+              ·
+            </span>
+            <Link
+              href="/contact"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="rounded-md px-1.5 py-1 text-xs font-semibold text-muted-foreground transition-colors hover:text-primary hover:underline"
+            >
+              Contact
             </Link>
           </div>
         </div>
