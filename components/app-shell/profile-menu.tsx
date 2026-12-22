@@ -52,7 +52,7 @@ export function ProfileMenu() {
       }
     }
     clearGuestMode()
-    router.replace('/welcome')
+    router.replace('/')
     router.refresh()
   }
 

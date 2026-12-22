@@ -129,12 +129,6 @@
   .fade-up {
     animation: kh-fade-up 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
-
-  /* Softens the bottom edge of the mascot mark, which is cropped from the full logo artwork. */
-  .brand-fade {
-    -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -198,7 +198,7 @@ export function ExitSection() {
       }
     }
     clearGuestMode()
-    router.replace('/welcome')
+    router.replace('/')
     router.refresh()
   }
 

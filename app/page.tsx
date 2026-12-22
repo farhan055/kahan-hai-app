@@ -11,5 +11,5 @@ export default async function SplashPage() {
   const cookieStore = await cookies()
   const isGuest = cookieStore.get(GUEST_COOKIE)?.value === '1'
 
-  return <SplashScreen nextHref={user || isGuest ? '/home' : '/welcome'} />
+  return <SplashScreen nextHref={user || isGuest ? '/home' : '/onboarding'} />
 }

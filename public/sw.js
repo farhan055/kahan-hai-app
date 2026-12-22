@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kahan-hai-v1'
+const CACHE_NAME = 'kahan-hai-v2'
 const PRECACHE_URLS = [
   '/offline',
   '/manifest.webmanifest',
@@ -6,7 +6,7 @@ const PRECACHE_URLS = [
   '/icons/icon-512.png',
   '/icons/apple-touch-icon.png',
   '/images/mascot-square.webp',
-  '/images/mascot-mark.webp',
+  '/images/logo-full.webp',
 ]
 
 self.addEventListener('install', (event) => {

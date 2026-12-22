@@ -17,9 +17,9 @@ export function Sidebar() {
 
   return (
     <aside className="sticky top-0 hidden h-dvh w-20 shrink-0 flex-col border-r border-border bg-card px-3 py-5 md:flex lg:w-[272px] lg:px-5">
-      <div className="flex items-center justify-center lg:justify-start">
-        <BrandLockup href="/home" showWordmark={false} className="lg:hidden" />
-        <BrandLockup href="/home" className="hidden lg:inline-flex" />
+      <div className="flex flex-col items-center lg:items-start">
+        <BrandLockup href="/home" variant="mark" className="lg:hidden" />
+        <BrandLockup href="/home" size="lg" className="hidden lg:inline-flex" />
       </div>
 
       <nav aria-label="Primary" className="mt-8 flex flex-1 flex-col">

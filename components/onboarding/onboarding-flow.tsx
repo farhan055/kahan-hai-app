@@ -1,9 +1,10 @@
 'use client'
 
 import Image from 'next/image'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, UserPlus } from 'lucide-react'
 import { BrandLockup } from '@/components/brand/brand-lockup'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -19,16 +20,18 @@ type OnboardingStep = {
   visualClassName: string
 }
 
+const TAGLINE = 'Dhoondhna choro, Kahan Hai se poucho!'
+
 const STEPS: OnboardingStep[] = [
   {
     id: 'remember',
     title: 'Apni cheezon ko hamesha yaad rakhein',
     description: 'Ghar ki har cheez ab ek jagah. Tasalli se dhoondhein, bina tension.',
-    image: '/images/mascot-mark.webp',
-    imageAlt: 'Kahan Hai? mascot holding a magnifying glass with a question mark above its roof',
-    width: 720,
-    height: 418,
-    visualClassName: 'max-w-[300px] sm:max-w-[360px] lg:max-w-[460px]',
+    image: '/images/logo-full.webp',
+    imageAlt: 'Kahan Hai? logo — a thinking house mascot holding a magnifying glass above the Kahan Hai? wordmark',
+    width: 1000,
+    height: 1000,
+    visualClassName: 'max-w-[272px] sm:max-w-[330px] lg:max-w-[430px]',
   },
   {
     id: 'save',
@@ -58,9 +61,13 @@ export function OnboardingFlow() {
   const current = STEPS[step]
   const isLastStep = step === STEPS.length - 1
 
+  const goToLogin = () => {
+    router.replace('/auth/login')
+  }
+
   const goNext = () => {
     if (isLastStep) {
-      router.push('/welcome')
+      goToLogin()
       return
     }
     setStep((value) => Math.min(STEPS.length - 1, value + 1))
@@ -72,10 +79,21 @@ export function OnboardingFlow() {
     <main className="screen-enter flex min-h-dvh flex-col bg-background">
       <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 pb-6 pt-5 sm:px-8 sm:pb-8 lg:px-12 lg:pt-8">
         <header className="flex items-center justify-between gap-4">
-          <BrandLockup />
-          <span className="text-sm font-semibold tabular-nums text-muted-foreground" aria-hidden>
-            {step + 1} / {STEPS.length}
-          </span>
+          <BrandLockup size="sm" taglineClassName="hidden lg:block" />
+          <div className="flex items-center gap-2 sm:gap-4">
+            <span className="text-sm font-semibold tabular-nums text-muted-foreground" aria-hidden>
+              {step + 1} / {STEPS.length}
+            </span>
+            {isLastStep ? null : (
+              <button
+                type="button"
+                onClick={goToLogin}
+                className="rounded-lg px-2 py-1.5 text-sm font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                Skip
+              </button>
+            )}
+          </div>
         </header>
 
         <div className="flex flex-1 flex-col lg:grid lg:grid-cols-2 lg:items-center lg:gap-12">
@@ -92,7 +110,7 @@ export function OnboardingFlow() {
               width={current.width}
               height={current.height}
               priority={step === 0}
-              className={cn('h-auto w-full', step === 0 && 'brand-fade')}
+              className="h-auto w-full"
             />
           </div>
 
@@ -105,9 +123,12 @@ export function OnboardingFlow() {
             </p>
 
             <div key={`copy-${current.id}`} className="step-enter">
+              <p className="text-[13px] font-extrabold uppercase tracking-[0.08em] text-primary sm:text-sm">
+                {TAGLINE}
+              </p>
               <h1
                 id="onboarding-title"
-                className="max-w-md text-[1.75rem] font-extrabold leading-tight tracking-tight text-foreground text-balance sm:text-4xl lg:text-[2.5rem]"
+                className="mt-2 max-w-md text-[1.75rem] font-extrabold leading-tight tracking-tight text-foreground text-balance sm:text-4xl lg:text-[2.5rem]"
               >
                 {current.title}
               </h1>
@@ -152,6 +173,16 @@ export function OnboardingFlow() {
                   {isLastStep ? null : <ArrowRight className="size-4.5" aria-hidden />}
                 </Button>
               </div>
+
+              {isLastStep ? (
+                <p className="mt-4 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground lg:justify-start">
+                  <UserPlus className="size-4 shrink-0" aria-hidden />
+                  New to Kahan Hai?{' '}
+                  <Link href="/auth/sign-up" className="font-bold text-primary hover:underline">
+                    Create an account
+                  </Link>
+                </p>
+              ) : null}
             </div>
           </section>
         </div>

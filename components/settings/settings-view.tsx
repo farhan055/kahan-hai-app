@@ -1,5 +1,6 @@
 'use client'
 
+import { BrandLockup } from '@/components/brand/brand-lockup'
 import { ExitSection, GuestMigrationSection, SyncSection } from '@/components/settings/account-section'
 import { BackupSection } from '@/components/settings/backup-section'
 import { PreferencesSection } from '@/components/settings/preferences-section'
@@ -27,6 +28,13 @@ export function SettingsView() {
       <SyncSection />
       <PreferencesSection />
       <ExitSection />
+
+      <footer className="mt-1 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card px-4 py-4">
+        <BrandLockup href="/home" size="sm" tagline={false} />
+        <p className="text-xs font-semibold leading-relaxed text-muted-foreground">
+          Ghar ki har cheez, ek jagah.
+        </p>
+      </footer>
     </div>
   )
 }

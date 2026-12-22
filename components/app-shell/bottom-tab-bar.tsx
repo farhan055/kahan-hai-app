@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Ellipsis, Heart, House, Plus, Search, UserPlus, X, type LucideIcon } from 'lucide-react'
+import { BrandLockup } from '@/components/brand/brand-lockup'
 import { useAppData } from '@/components/providers/app-data-provider'
 import { MORE_NAV, isNavActive } from '@/lib/navigation'
 import { cn } from '@/lib/utils'
@@ -115,8 +116,8 @@ export function BottomTabBar() {
             className="absolute inset-x-0 bottom-0 rounded-t-3xl border-t border-border bg-card px-4 pt-4 shadow-card"
             style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
           >
-            <div className="flex items-center justify-between">
-              <p className="text-base font-extrabold tracking-tight text-foreground">More</p>
+            <div className="flex items-center justify-between gap-3">
+              <BrandLockup size="sm" tagline={false} />
               <button
                 type="button"
                 onClick={() => setMoreOpen(false)}

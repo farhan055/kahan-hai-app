@@ -14,7 +14,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const cookieStore = await cookies()
   const isGuest = cookieStore.get(GUEST_COOKIE)?.value === '1'
 
-  if (!user && !isGuest) redirect('/welcome')
+  if (!user && !isGuest) redirect('/auth/login')
 
   return (
     <AppDataProvider

@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import Image from 'next/image'
 import { Camera, CloudOff, ShieldCheck } from 'lucide-react'
 import { BrandLockup } from '@/components/brand/brand-lockup'
 
@@ -29,10 +28,9 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
           <BrandLockup href="/" />
 
           <div className="mt-12 max-w-lg">
-            <p className="text-sm font-bold uppercase tracking-[0.14em] text-primary">Kahan Hai?</p>
-            <h2 className="mt-3 text-4xl font-extrabold leading-[1.1] tracking-tight text-foreground xl:text-[2.75rem]">
-              Dhoondhna choro.
-              <span className="mt-1 block text-primary">Kahan Hai se poucho!</span>
+            <h2 className="text-4xl font-extrabold leading-[1.1] tracking-tight text-foreground xl:text-[2.75rem]">
+              Har cheez ki jagah,
+              <span className="mt-1 block text-primary">paanch second mein.</span>
             </h2>
             <p className="mt-4 max-w-md text-base leading-relaxed text-muted-foreground">
               Ghar ki har cheez ek jagah. Save karein, search karein, aur paayein — bas paanch second mein.
@@ -44,17 +42,7 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
               aria-hidden
               className="pointer-events-none absolute -right-10 -top-14 size-48 rounded-full border-[18px] border-primary-foreground/10"
             />
-            <div className="relative size-24 shrink-0 overflow-hidden rounded-2xl bg-background shadow-[0_16px_30px_-14px_rgb(4_22_92/0.55)] ring-4 ring-primary-foreground/20 xl:size-28">
-              <Image
-                src="/images/mascot-square.webp"
-                alt=""
-                width={520}
-                height={520}
-                priority
-                className="size-full object-cover"
-              />
-            </div>
-            <ul className="relative flex flex-col gap-2.5">
+            <ul className="relative flex flex-col gap-3">
               {HIGHLIGHTS.map(({ icon: Icon, text }) => (
                 <li key={text} className="flex items-start gap-2.5 text-sm leading-snug text-primary-foreground">
                   <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />

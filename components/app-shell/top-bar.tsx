@@ -12,10 +12,12 @@ export function TopBar() {
   return (
     <header className="sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-10">
-        <BrandLockup href="/home" className="md:hidden" />
-        <p className="hidden text-sm font-semibold text-muted-foreground md:block">
-          Dhoondhna choro, Kahan Hai se poucho.
-        </p>
+        <BrandLockup
+          href="/home"
+          size="sm"
+          className="min-w-0 lg:hidden"
+          taglineClassName="hidden sm:line-clamp-2 sm:max-w-[17rem]"
+        />
 
         <div className="flex shrink-0 items-center gap-2">
           {showOffline ? (

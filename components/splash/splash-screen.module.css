@@ -33,7 +33,7 @@
 }
 
 .logoTile {
-  width: clamp(13.5rem, 62vw, 19rem);
+  width: min(clamp(13.5rem, 66vw, 20.5rem), 46dvh);
   padding: 0.5rem;
   border-radius: 2.25rem;
   background: #fff;
@@ -57,26 +57,11 @@
   display: block;
   width: 100%;
   height: auto;
-  border-radius: 1.875rem;
-}
-
-.title {
-  margin-top: 1.75rem;
-  color: #fff;
-  font-size: clamp(2.5rem, 11vw, 3.75rem);
-  font-weight: 800;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-  text-wrap: balance;
-  text-shadow:
-    0 2px 0 rgb(8 35 110 / 0.3),
-    0 16px 30px rgb(4 22 92 / 0.4);
-  will-change: transform, opacity;
-  animation: titleIn 850ms cubic-bezier(0.16, 1, 0.3, 1) 300ms both;
+  border-radius: 1.75rem;
 }
 
 .tagline {
-  margin-top: 0.9rem;
+  margin-top: 1.5rem;
   max-width: 22rem;
   animation: fadeUp 700ms cubic-bezier(0.16, 1, 0.3, 1) 520ms both;
 }
@@ -111,7 +96,6 @@
     fadeIn 400ms ease 760ms both;
 }
 
-.root[data-exiting='true'] .title,
 .root[data-exiting='true'] .tagline,
 .root[data-exiting='true'] .loader {
   animation: fadeUpOut 380ms ease forwards;
@@ -138,17 +122,6 @@
   }
   50% {
     transform: translate3d(0, -10px, 18px) rotateX(4deg) rotateY(3deg);
-  }
-}
-
-@keyframes titleIn {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 34px, 120px) rotateX(-38deg);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) rotateX(0deg);
   }
 }
 
@@ -219,7 +192,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .logoTile,
-  .title,
   .tagline,
   .loader,
   .stage {
@@ -232,7 +204,6 @@
 
   .root[data-exiting='true'] .stage,
   .root[data-exiting='true'] .logoTile,
-  .root[data-exiting='true'] .title,
   .root[data-exiting='true'] .tagline,
   .root[data-exiting='true'] .loader {
     animation: none;

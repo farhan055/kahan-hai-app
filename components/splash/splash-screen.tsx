@@ -8,7 +8,7 @@ import styles from './splash-screen.module.css'
 const HOLD_MS = 2500
 const EXIT_MS = 620
 
-export function SplashScreen({ nextHref = '/welcome' }: { nextHref?: string }) {
+export function SplashScreen({ nextHref = '/onboarding' }: { nextHref?: string }) {
   const router = useRouter()
   const [exiting, setExiting] = useState(false)
 
@@ -33,18 +33,18 @@ export function SplashScreen({ nextHref = '/welcome' }: { nextHref?: string }) {
   return (
     <main className={styles.root} data-exiting={exiting} aria-label="Kahan Hai? is opening">
       <div className={styles.stage}>
-        <div className={styles.logoTile} aria-hidden>
+        <div className={styles.logoTile}>
           <Image
-            src="/images/mascot-mark.webp"
-            alt=""
-            width={720}
-            height={418}
+            src="/images/logo-full.webp"
+            alt="Kahan Hai? — thinking house mascot with a magnifying glass"
+            width={1000}
+            height={1000}
             priority
-            className={`${styles.logoImage} brand-fade`}
+            className={styles.logoImage}
           />
         </div>
 
-        <h1 className={styles.title}>Kahan Hai?</h1>
+        <h1 className="sr-only">Kahan Hai? — Dhoondhna choro, Kahan Hai se poucho!</h1>
 
         <p className={styles.tagline}>
           <span className={styles.taglineLine}>Dhoondhna choro,</span>
