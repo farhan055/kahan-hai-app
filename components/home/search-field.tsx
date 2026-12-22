@@ -1,21 +1,29 @@
+'use client'
+
+import { useState, type FormEvent } from 'react'
+import { useRouter } from 'next/navigation'
 import { Search, X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 
 type SearchFieldProps = {
-  id: string
-  value: string
-  onChange: (value: string) => void
+  id?: string
   className?: string
+  placeholder?: string
 }
 
-export function SearchField({ id, value, onChange, className }: SearchFieldProps) {
+export function SearchField({ id = 'home-search', className, placeholder = 'Search items, rooms, categories…' }: SearchFieldProps) {
+  const router = useRouter()
+  const [value, setValue] = useState('')
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const term = value.trim()
+    router.push(term ? `/search?q=${encodeURIComponent(term)}` : '/search')
+  }
+
   return (
-    <form
-      role="search"
-      onSubmit={(event) => event.preventDefault()}
-      className={cn('relative', className)}
-    >
+    <form role="search" onSubmit={handleSubmit} className={cn('relative', className)}>
       <label htmlFor={id} className="sr-only">
         Search saved items
       </label>
@@ -28,8 +36,8 @@ export function SearchField({ id, value, onChange, className }: SearchFieldProps
         name="q"
         type="search"
         value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder="Search items..."
+        onChange={(event) => setValue(event.target.value)}
+        placeholder={placeholder}
         autoComplete="off"
         spellCheck={false}
         enterKeyHint="search"
@@ -38,7 +46,7 @@ export function SearchField({ id, value, onChange, className }: SearchFieldProps
       {value ? (
         <button
           type="button"
-          onClick={() => onChange('')}
+          onClick={() => setValue('')}
           aria-label="Clear search"
           className="absolute right-2.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >

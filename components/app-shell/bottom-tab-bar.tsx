@@ -1,70 +1,168 @@
+'use client'
+
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Plus } from 'lucide-react'
-import { NAV_ITEMS, type NavItem } from '@/lib/navigation'
+import { usePathname } from 'next/navigation'
+import { Ellipsis, Heart, House, Plus, Search, UserPlus, X, type LucideIcon } from 'lucide-react'
+import { useAppData } from '@/components/providers/app-data-provider'
+import { MORE_NAV, isNavActive } from '@/lib/navigation'
+import { cn } from '@/lib/utils'
 
-function TabButton({ item }: { item: NavItem }) {
-  const Icon = item.icon
+type Tab = { id: string; href: string; label: string; icon: LucideIcon }
 
-  if (item.available && item.href) {
-    return (
-      <Link
-        href={item.href}
-        aria-current="page"
-        className="flex h-14 flex-1 flex-col items-center justify-center gap-1 text-primary"
-      >
-        <Icon className="size-[22px]" aria-hidden />
-        <span className="text-xs font-bold">{item.label}</span>
-      </Link>
-    )
-  }
+const LEFT_TABS: Tab[] = [
+  { id: 'home', href: '/home', label: 'Home', icon: House },
+  { id: 'search', href: '/search', label: 'Search', icon: Search },
+]
 
+const RIGHT_TAB: Tab = { id: 'favourites', href: '/favourites', label: 'Favourites', icon: Heart }
+
+function TabLink({ tab, active }: { tab: Tab; active: boolean }) {
+  const Icon = tab.icon
   return (
-    <button
-      type="button"
-      disabled
-      className="flex h-14 flex-1 flex-col items-center justify-center gap-1 text-muted-foreground"
+    <Link
+      href={tab.href}
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'flex h-14 flex-1 flex-col items-center justify-center gap-1',
+        active ? 'text-primary' : 'text-muted-foreground',
+      )}
     >
-      <Icon className="size-[22px]" aria-hidden />
-      <span className="text-xs font-semibold">{item.label}</span>
-      <span className="sr-only"> (coming soon)</span>
-    </button>
+      <Icon className={cn('size-[22px]', active && 'stroke-[2.4]')} aria-hidden />
+      <span className={cn('text-xs', active ? 'font-bold' : 'font-semibold')}>{tab.label}</span>
+    </Link>
   )
 }
 
 export function BottomTabBar() {
-  const leftTabs = NAV_ITEMS.slice(0, 2)
-  const rightTabs = NAV_ITEMS.slice(2)
+  const pathname = usePathname()
+  const { mode } = useAppData()
+  const [moreOpen, setMoreOpen] = useState(false)
+
+  useEffect(() => {
+    setMoreOpen(false)
+  }, [pathname])
+
+  useEffect(() => {
+    if (!moreOpen) return
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMoreOpen(false)
+    }
+    document.addEventListener('keydown', handleKey)
+    return () => document.removeEventListener('keydown', handleKey)
+  }, [moreOpen])
 
   return (
-    <nav
-      aria-label="Primary"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 shadow-[0_-10px_30px_-16px_rgb(16_35_75/0.35)] backdrop-blur md:hidden"
-      style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
-    >
-      <ul className="mx-auto flex w-full max-w-md items-end px-2 pt-2">
-        {leftTabs.map((item) => (
-          <li key={item.id} className="flex flex-1">
-            <TabButton item={item} />
-          </li>
-        ))}
+    <>
+      <nav
+        aria-label="Primary"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 shadow-[0_-10px_30px_-16px_rgb(16_35_75/0.35)] backdrop-blur md:hidden"
+        style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
+      >
+        <ul className="mx-auto flex w-full max-w-md items-end px-2 pt-2">
+          {LEFT_TABS.map((tab) => (
+            <li key={tab.id} className="flex flex-1">
+              <TabLink tab={tab} active={isNavActive(pathname, tab.href)} />
+            </li>
+          ))}
 
-        <li className="flex w-16 justify-center">
+          <li className="flex w-16 justify-center">
+            <Link
+              href="/items/new"
+              aria-label="Add item"
+              className="-mt-7 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-float ring-4 ring-background transition-colors hover:bg-primary-strong"
+            >
+              <Plus className="size-6" aria-hidden />
+            </Link>
+          </li>
+
+          <li className="flex flex-1">
+            <TabLink tab={RIGHT_TAB} active={isNavActive(pathname, RIGHT_TAB.href)} />
+          </li>
+
+          <li className="flex flex-1">
+            <button
+              type="button"
+              onClick={() => setMoreOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={moreOpen}
+              className={cn(
+                'flex h-14 flex-1 flex-col items-center justify-center gap-1',
+                moreOpen || MORE_NAV.some((item) => isNavActive(pathname, item.href))
+                  ? 'text-primary'
+                  : 'text-muted-foreground',
+              )}
+            >
+              <Ellipsis className="size-[22px]" aria-hidden />
+              <span className="text-xs font-semibold">More</span>
+            </button>
+          </li>
+        </ul>
+      </nav>
+
+      {moreOpen ? (
+        <div className="fixed inset-0 z-50 md:hidden">
           <button
             type="button"
-            disabled
-            aria-label="Add item (coming soon)"
-            className="-mt-7 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-float ring-4 ring-background"
+            aria-label="Close menu"
+            onClick={() => setMoreOpen(false)}
+            className="absolute inset-0 bg-foreground/40 backdrop-blur-[2px]"
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="More sections"
+            className="absolute inset-x-0 bottom-0 rounded-t-3xl border-t border-border bg-card px-4 pt-4 shadow-card"
+            style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
           >
-            <Plus className="size-6" aria-hidden />
-          </button>
-        </li>
+            <div className="flex items-center justify-between">
+              <p className="text-base font-extrabold tracking-tight text-foreground">More</p>
+              <button
+                type="button"
+                onClick={() => setMoreOpen(false)}
+                aria-label="Close menu"
+                className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <X className="size-5" aria-hidden />
+              </button>
+            </div>
 
-        {rightTabs.map((item) => (
-          <li key={item.id} className="flex flex-1">
-            <TabButton item={item} />
-          </li>
-        ))}
-      </ul>
-    </nav>
+            <ul className="mt-3 flex flex-col gap-1">
+              {MORE_NAV.map((item) => {
+                const Icon = item.icon
+                const active = isNavActive(pathname, item.href)
+                return (
+                  <li key={item.id}>
+                    <Link
+                      href={item.href}
+                      aria-current={active ? 'page' : undefined}
+                      onClick={() => setMoreOpen(false)}
+                      className={cn(
+                        'flex h-12 items-center gap-3 rounded-xl px-3 text-[15px] font-semibold',
+                        active ? 'bg-secondary text-primary' : 'text-foreground hover:bg-muted',
+                      )}
+                    >
+                      <Icon className="size-5 shrink-0" aria-hidden />
+                      {item.label}
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+
+            {mode === 'guest' ? (
+              <Link
+                href="/auth/sign-up"
+                onClick={() => setMoreOpen(false)}
+                className="mt-3 flex h-12 items-center justify-center gap-2 rounded-xl border border-border bg-card text-[15px] font-bold text-foreground hover:bg-muted"
+              >
+                <UserPlus className="size-4" aria-hidden />
+                Create account to back up
+              </Link>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </>
   )
 }

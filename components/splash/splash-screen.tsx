@@ -8,7 +8,7 @@ import styles from './splash-screen.module.css'
 const HOLD_MS = 2500
 const EXIT_MS = 620
 
-export function SplashScreen() {
+export function SplashScreen({ nextHref = '/welcome' }: { nextHref?: string }) {
   const router = useRouter()
   const [exiting, setExiting] = useState(false)
 
@@ -21,14 +21,14 @@ export function SplashScreen() {
 
     const holdTimer = window.setTimeout(() => {
       setExiting(true)
-      exitTimer = window.setTimeout(() => router.replace('/onboarding'), exitMs)
+      exitTimer = window.setTimeout(() => router.replace(nextHref), exitMs)
     }, holdMs)
 
     return () => {
       window.clearTimeout(holdTimer)
       window.clearTimeout(exitTimer)
     }
-  }, [router])
+  }, [router, nextHref])
 
   return (
     <main className={styles.root} data-exiting={exiting} aria-label="Kahan Hai? is opening">

@@ -1,16 +1,26 @@
-import { Compass, Heart, House, Menu, type LucideIcon } from 'lucide-react'
+import { Clock, Heart, House, LayoutGrid, Search, Settings, Warehouse, type LucideIcon } from 'lucide-react'
 
 export type NavItem = {
-  id: 'home' | 'explore' | 'favourites' | 'more'
+  id: string
+  href: string
   label: string
   icon: LucideIcon
-  href?: string
-  available: boolean
 }
 
-export const NAV_ITEMS: NavItem[] = [
-  { id: 'home', label: 'Home', icon: House, href: '/home', available: true },
-  { id: 'explore', label: 'Explore', icon: Compass, available: false },
-  { id: 'favourites', label: 'Favourites', icon: Heart, available: false },
-  { id: 'more', label: 'More', icon: Menu, available: false },
+export const PRIMARY_NAV: NavItem[] = [
+  { id: 'home', href: '/home', label: 'Home', icon: House },
+  { id: 'search', href: '/search', label: 'Search', icon: Search },
+  { id: 'categories', href: '/categories', label: 'Categories', icon: LayoutGrid },
+  { id: 'rooms', href: '/rooms', label: 'Rooms', icon: Warehouse },
+  { id: 'favourites', href: '/favourites', label: 'Favourites', icon: Heart },
+  { id: 'recent', href: '/recent', label: 'Recently Added', icon: Clock },
+  { id: 'settings', href: '/settings', label: 'Settings', icon: Settings },
 ]
+
+export const MORE_NAV: NavItem[] = PRIMARY_NAV.filter((item) =>
+  ['categories', 'rooms', 'recent', 'settings'].includes(item.id),
+)
+
+export function isNavActive(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`)
+}

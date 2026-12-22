@@ -1,61 +1,123 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import { Bell } from 'lucide-react'
-import { BrandLockup } from '@/components/brand/brand-lockup'
+import Link from 'next/link'
+import { Camera, MapPin, Plus, Search } from 'lucide-react'
 import { CategoryGrid } from '@/components/home/category-grid'
 import { HeroBanner } from '@/components/home/hero-banner'
-import { RecentlyAdded } from '@/components/home/recently-added'
 import { SearchField } from '@/components/home/search-field'
-import { RECENT_ITEMS, searchItems } from '@/lib/sample-data'
+import { ItemSection } from '@/components/items/item-section'
+import { useAppData } from '@/components/providers/app-data-provider'
+import { buttonVariants } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { EmptyState } from '@/components/ui/empty-state'
+import { PageLoading } from '@/components/ui/page-loading'
+import { cn } from '@/lib/utils'
 
-function NotificationButton() {
-  return (
-    <button
-      type="button"
-      disabled
-      className="grid size-11 shrink-0 place-items-center rounded-2xl border border-border bg-card text-foreground shadow-soft"
-    >
-      <Bell className="size-5" aria-hidden />
-      <span className="sr-only">Notifications (coming soon)</span>
-    </button>
-  )
-}
+const TIPS = [
+  { icon: Camera, title: 'Snap a photo', text: 'Ek tasveer now beats ten minutes of hunting later.' },
+  { icon: MapPin, title: 'Be specific', text: '“Bedroom — top shelf of the wardrobe” beats “somewhere”.' },
+  { icon: Search, title: 'Just search', text: 'Type any name, room or category and find it in seconds.' },
+]
 
 export function HomeDashboard() {
-  const [query, setQuery] = useState('')
-  const results = useMemo(() => searchItems(RECENT_ITEMS, query), [query])
+  const { status, items, profile, mode } = useAppData()
+
+  if (status === 'loading') return <PageLoading />
+
+  const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(' ')
+  const favourites = items.filter((item) => item.isFavourite)
+  const favouriteCount = favourites.length
+  const recent = items.slice(0, 4)
 
   return (
-    <div className="fade-up">
-      <h1 className="sr-only">Kahan Hai? home dashboard</h1>
+    <div className="fade-up flex flex-col gap-7 md:gap-8">
+      <header className="flex flex-col gap-4">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-primary">{mode === 'guest' ? 'Guest mode' : 'Kahan Hai?'}</p>
+            <h1 className="mt-1 text-2xl font-extrabold leading-tight tracking-tight text-foreground text-balance sm:text-3xl">
+              {fullName ? `Welcome back, ${fullName}` : 'Welcome to Kahan Hai?'}
+            </h1>
+            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
+              {items.length === 0
+                ? 'Save your first cheez and never wonder where it went again.'
+                : `${items.length} ${items.length === 1 ? 'item' : 'items'} saved · ${favouriteCount} favourite${
+                    favouriteCount === 1 ? '' : 's'
+                  }`}
+            </p>
+          </div>
 
-      <header>
-        <div className="flex items-center justify-between gap-3 md:hidden">
-          <BrandLockup href="/home" />
-          <NotificationButton />
+          <Link
+            href="/items/new"
+            className={cn(buttonVariants(), 'hidden h-11 shrink-0 rounded-xl px-5 text-[15px] font-bold sm:inline-flex')}
+          >
+            <Plus className="size-5" aria-hidden />
+            Add Item
+          </Link>
         </div>
 
-        <div className="mt-3 md:hidden">
-          <SearchField id="home-search-mobile" value={query} onChange={setQuery} />
-        </div>
-
-        <div className="hidden items-center justify-between gap-4 md:flex">
-          <SearchField
-            id="home-search"
-            value={query}
-            onChange={setQuery}
-            className="w-full max-w-xl"
-          />
-          <NotificationButton />
-        </div>
+        <SearchField />
       </header>
 
-      <div className="mt-5 flex flex-col gap-7 md:mt-6 md:gap-8">
-        <HeroBanner />
-        <CategoryGrid />
-        <RecentlyAdded items={results} query={query} />
-      </div>
+      <HeroBanner />
+
+      <CategoryGrid />
+
+      {items.length === 0 ? (
+        <EmptyState
+          icon={Camera}
+          title="No items saved yet"
+          description="Start with something you always misplace — charger, passport, keys. Add a photo and the exact spot you keep it."
+          action={
+            <Link href="/items/new" className={cn(buttonVariants(), 'h-11 rounded-xl px-5 text-[15px] font-bold')}>
+              <Plus className="size-5" aria-hidden />
+              Add your first item
+            </Link>
+          }
+        />
+      ) : (
+        <>
+          <ItemSection
+            id="recent"
+            title="Recently Added"
+            items={recent}
+            viewAllHref="/recent"
+            viewAllLabel="View All"
+            showDate
+          />
+
+          {favourites.length > 0 ? (
+            <ItemSection
+              id="favourites"
+              title="Favourites"
+              items={favourites.slice(0, 4)}
+              viewAllHref="/favourites"
+              viewAllLabel="View All"
+            />
+          ) : null}
+        </>
+      )}
+
+      <section aria-labelledby="tips-title">
+        <h2 id="tips-title" className="text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
+          Quick tips
+        </h2>
+        <ul className="mt-4 grid gap-3 sm:grid-cols-3">
+          {TIPS.map(({ icon: Icon, title, text }) => (
+            <li key={title}>
+              <Card className="flex h-full items-start gap-3 p-4">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-primary">
+                  <Icon className="size-5" aria-hidden />
+                </span>
+                <span>
+                  <span className="block text-sm font-bold text-foreground">{title}</span>
+                  <span className="mt-0.5 block text-sm leading-relaxed text-muted-foreground">{text}</span>
+                </span>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   )
 }

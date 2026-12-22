@@ -1,0 +1,531 @@
+'use client'
+
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { Camera, ImagePlus, Loader2, Plus, Trash2, X } from 'lucide-react'
+import { useAppData } from '@/components/providers/app-data-provider'
+import { Button } from '@/components/ui/button'
+import { Field, FormMessage } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
+import { IMAGE_ACCEPT, LIMITS } from '@/lib/defaults'
+import { compressImageFile } from '@/lib/images'
+import type { ItemRecord } from '@/lib/types'
+
+type ItemFormProps = {
+  item?: ItemRecord
+}
+
+type InlineAddProps = {
+  id: string
+  label: string
+  placeholder: string
+  maxLength: number
+  pending: boolean
+  error: string | null
+  onAdd: (name: string) => Promise<boolean>
+}
+
+function InlineAdd({ id, label, placeholder, maxLength, pending, error, onAdd }: InlineAddProps) {
+  const [name, setName] = useState('')
+
+  async function handleAdd() {
+    const value = name.trim()
+    if (!value) return
+    const added = await onAdd(value)
+    if (added) setName('')
+  }
+
+  return (
+    <div className="mt-2 flex flex-col gap-1.5 rounded-2xl bg-muted p-3">
+      <label htmlFor={id} className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+        {label}
+      </label>
+      <div className="flex gap-2">
+        <Input
+          id={id}
+          value={name}
+          maxLength={maxLength}
+          placeholder={placeholder}
+          onChange={(event) => setName(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              void handleAdd()
+            }
+          }}
+          className="h-11 bg-card text-sm"
+        />
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => void handleAdd()}
+          disabled={pending || !name.trim()}
+          className="h-11 shrink-0 rounded-xl border-border bg-card px-4 text-sm font-bold text-foreground hover:bg-secondary"
+        >
+          {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : 'Add'}
+        </Button>
+      </div>
+      {error ? <p className="text-[13px] text-destructive">{error}</p> : null}
+    </div>
+  )
+}
+
+export function ItemForm({ item }: ItemFormProps) {
+  const router = useRouter()
+  const {
+    status,
+    categories,
+    rooms,
+    locations,
+    getImageUrl,
+    addItem,
+    updateItem,
+    addCategory,
+    addRoom,
+    addLocation,
+  } = useAppData()
+
+  const isEdit = Boolean(item)
+
+  const [name, setName] = useState(item?.name ?? '')
+  const [categoryId, setCategoryId] = useState(item?.categoryId ?? '')
+  const [roomId, setRoomId] = useState(item?.roomId ?? '')
+  const [locationId, setLocationId] = useState(item?.locationId ?? '')
+  const [exactLocation, setExactLocation] = useState(item?.exactLocation ?? '')
+  const [notes, setNotes] = useState(item?.notes ?? '')
+
+  const [imageData, setImageData] = useState<string | null>(item?.imageData ?? null)
+  const [imageTouched, setImageTouched] = useState(false)
+  const [imageBusy, setImageBusy] = useState(false)
+  const [imageError, setImageError] = useState<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const [newCategoryOpen, setNewCategoryOpen] = useState(false)
+  const [newRoomOpen, setNewRoomOpen] = useState(false)
+  const [newLocationOpen, setNewLocationOpen] = useState(false)
+  const [inlineBusy, setInlineBusy] = useState<'category' | 'room' | 'location' | null>(null)
+  const [inlineError, setInlineError] = useState<{ category?: string | null; room?: string | null; location?: string | null }>({})
+
+  const [nameError, setNameError] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [pending, setPending] = useState(false)
+
+  const savedImageUrl = item ? getImageUrl(item) : undefined
+  const previewSrc = imageTouched ? imageData : (imageData ?? savedImageUrl ?? null)
+
+  const roomLocations = locations.filter((location) => {
+    if (!roomId) return true
+    return location.roomId === null || location.roomId === roomId
+  })
+  const selectedLocationHidden = locationId && !roomLocations.some((location) => location.id === locationId)
+
+  async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    setImageError(null)
+    setImageBusy(true)
+    try {
+      const compressed = await compressImageFile(file)
+      setImageData(compressed)
+      setImageTouched(true)
+    } catch (error) {
+      setImageError(error instanceof Error ? error.message : 'Could not add that photo.')
+    } finally {
+      setImageBusy(false)
+    }
+  }
+
+  function handleRemovePhoto() {
+    setImageData(null)
+    setImageTouched(true)
+    setImageError(null)
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
+  function handleRoomChange(nextRoomId: string) {
+    setRoomId(nextRoomId)
+    if (!locationId) return
+    const location = locations.find((entry) => entry.id === locationId)
+    if (location && location.roomId !== null && location.roomId !== nextRoomId) {
+      setLocationId('')
+    }
+  }
+
+  async function handleInlineCategory(rawName: string) {
+    setInlineBusy('category')
+    setInlineError((prev) => ({ ...prev, category: null }))
+    const result = await addCategory(rawName)
+    setInlineBusy(null)
+    if (!result.ok) {
+      setInlineError((prev) => ({ ...prev, category: result.error }))
+      return false
+    }
+    setCategoryId(result.id)
+    setNewCategoryOpen(false)
+    return true
+  }
+
+  async function handleInlineRoom(rawName: string) {
+    setInlineBusy('room')
+    setInlineError((prev) => ({ ...prev, room: null }))
+    const result = await addRoom(rawName)
+    setInlineBusy(null)
+    if (!result.ok) {
+      setInlineError((prev) => ({ ...prev, room: result.error }))
+      return false
+    }
+    setRoomId(result.id)
+    setNewRoomOpen(false)
+    return true
+  }
+
+  async function handleInlineLocation(rawName: string) {
+    setInlineBusy('location')
+    setInlineError((prev) => ({ ...prev, location: null }))
+    const result = await addLocation(rawName, roomId || null)
+    setInlineBusy(null)
+    if (!result.ok) {
+      setInlineError((prev) => ({ ...prev, location: result.error }))
+      return false
+    }
+    setLocationId(result.id)
+    setNewLocationOpen(false)
+    return true
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (pending || imageBusy) return
+
+    const trimmedName = name.trim()
+    if (!trimmedName) {
+      setNameError('Give this item a name, e.g. “Laptop charger”.')
+      return
+    }
+    if (trimmedName.length > LIMITS.itemName) {
+      setNameError(`Name must be ${LIMITS.itemName} characters or fewer.`)
+      return
+    }
+
+    setNameError(null)
+    setFormError(null)
+    setPending(true)
+
+    const input = {
+      name: trimmedName,
+      categoryId: categoryId || null,
+      roomId: roomId || null,
+      locationId: locationId || null,
+      exactLocation,
+      notes,
+      imageData: imageTouched ? imageData : (item?.imageData ?? null),
+      imageCleared: imageTouched && imageData === null,
+    }
+
+    if (item) {
+      const result = await updateItem(item.id, input)
+      if (!result.ok) {
+        setFormError(result.error)
+        setPending(false)
+        return
+      }
+      router.push(`/items/${item.id}`)
+      return
+    }
+
+    const result = await addItem(input)
+    if (!result.ok) {
+      setFormError(result.error)
+      setPending(false)
+      return
+    }
+    router.push(`/items/${result.id}`)
+  }
+
+  if (status === 'loading') {
+    return (
+      <div role="status" className="flex flex-col gap-4">
+        <span className="sr-only">Loading form…</span>
+        <div className="h-56 w-full animate-pulse rounded-3xl bg-muted" />
+        <div className="h-12 w-full animate-pulse rounded-2xl bg-muted" />
+        <div className="h-12 w-full animate-pulse rounded-2xl bg-muted" />
+      </div>
+    )
+  }
+
+  return (
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
+      {formError ? <FormMessage tone="error">{formError}</FormMessage> : null}
+
+      <section aria-labelledby="photo-heading" className="rounded-3xl border border-border bg-card p-4 shadow-soft sm:p-5">
+        <h2 id="photo-heading" className="text-sm font-bold text-foreground">
+          Photo
+        </h2>
+        {previewSrc ? (
+          <div className="mt-3">
+            <div className="relative overflow-hidden rounded-2xl bg-secondary">
+              {/* Local data URL preview of the picked photo. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={previewSrc} alt="Item photo preview" className="aspect-[4/3] w-full object-cover" />
+              {imageBusy ? (
+                <div className="absolute inset-0 grid place-items-center bg-foreground/40 text-background">
+                  <Loader2 className="size-7 animate-spin" aria-hidden />
+                </div>
+              ) : null}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-bold text-foreground transition-colors hover:bg-muted focus-within:ring-4 focus-within:ring-primary/20">
+                <ImagePlus className="size-4" aria-hidden />
+                Change photo
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept={IMAGE_ACCEPT}
+                  onChange={(event) => void handleFileChange(event)}
+                  aria-label="Change item photo"
+                  className="sr-only"
+                />
+              </label>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={handleRemovePhoto}
+                disabled={imageBusy}
+                className="h-10 rounded-xl px-4 text-sm font-bold text-destructive hover:bg-destructive/10"
+              >
+                <Trash2 className="size-4" aria-hidden />
+                Remove
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <label className="mt-3 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-primary/35 bg-secondary/50 px-4 py-8 text-center transition-colors hover:bg-secondary focus-within:ring-4 focus-within:ring-primary/20">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept={IMAGE_ACCEPT}
+              onChange={(event) => void handleFileChange(event)}
+              aria-label="Add item photo"
+              className="sr-only"
+            />
+            <span className="grid size-12 place-items-center rounded-2xl bg-card text-primary shadow-soft">
+              {imageBusy ? (
+                <Loader2 className="size-5 animate-spin" aria-hidden />
+              ) : (
+                <Camera className="size-6" aria-hidden />
+              )}
+            </span>
+            <span className="text-sm font-bold text-foreground">Add a photo</span>
+            <span className="max-w-xs text-xs leading-relaxed text-muted-foreground">
+              Optional, but a photo makes finding it much faster. JPG, PNG, WEBP or GIF.
+            </span>
+          </label>
+        )}
+
+        {imageError ? (
+          <p role="alert" className="mt-2 text-[13px] text-destructive">
+            {imageError}
+          </p>
+        ) : null}
+      </section>
+
+      <section aria-labelledby="details-heading" className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-4 shadow-soft sm:p-5">
+        <h2 id="details-heading" className="text-sm font-bold text-foreground">
+          Details
+        </h2>
+
+        <Field id="item-name" label="Item name" error={nameError}>
+          <Input
+            id="item-name"
+            value={name}
+            onChange={(event) => {
+              setName(event.target.value)
+              if (nameError) setNameError(null)
+            }}
+            maxLength={LIMITS.itemName}
+            placeholder="e.g. Laptop charger, Passport, Winter jacket"
+            autoComplete="off"
+            aria-invalid={Boolean(nameError)}
+            aria-describedby={nameError ? 'item-name-error' : undefined}
+            autoFocus={!isEdit}
+          />
+        </Field>
+
+        <Field id="item-category" label="Category">
+          <Select
+            id="item-category"
+            value={categoryId}
+            onChange={(event) => setCategoryId(event.target.value)}
+          >
+            <option value="">No category</option>
+            {categories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.name}
+              </option>
+            ))}
+          </Select>
+          <button
+            type="button"
+            onClick={() => {
+              setNewCategoryOpen((value) => !value)
+              setInlineError((prev) => ({ ...prev, category: null }))
+            }}
+            aria-expanded={newCategoryOpen}
+            className="mt-1.5 inline-flex w-fit items-center gap-1.5 text-sm font-bold text-primary hover:underline"
+          >
+            {newCategoryOpen ? <X className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}
+            {newCategoryOpen ? 'Cancel' : 'New category'}
+          </button>
+          {newCategoryOpen ? (
+            <InlineAdd
+              id="new-category-name"
+              label="New category name"
+              placeholder="e.g. Books"
+              maxLength={LIMITS.categoryName}
+              pending={inlineBusy === 'category'}
+              error={inlineError.category ?? null}
+              onAdd={handleInlineCategory}
+            />
+          ) : null}
+        </Field>
+
+        <Field id="item-room" label="Room">
+          <Select id="item-room" value={roomId} onChange={(event) => handleRoomChange(event.target.value)}>
+            <option value="">No room</option>
+            {rooms.map((room) => (
+              <option key={room.id} value={room.id}>
+                {room.name}
+              </option>
+            ))}
+          </Select>
+          <button
+            type="button"
+            onClick={() => {
+              setNewRoomOpen((value) => !value)
+              setInlineError((prev) => ({ ...prev, room: null }))
+            }}
+            aria-expanded={newRoomOpen}
+            className="mt-1.5 inline-flex w-fit items-center gap-1.5 text-sm font-bold text-primary hover:underline"
+          >
+            {newRoomOpen ? <X className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}
+            {newRoomOpen ? 'Cancel' : 'New room'}
+          </button>
+          {newRoomOpen ? (
+            <InlineAdd
+              id="new-room-name"
+              label="New room name"
+              placeholder="e.g. Study Room"
+              maxLength={LIMITS.roomName}
+              pending={inlineBusy === 'room'}
+              error={inlineError.room ?? null}
+              onAdd={handleInlineRoom}
+            />
+          ) : null}
+        </Field>
+
+        <Field id="item-location" label="Location" hint="A spot type like Drawer, Shelf, Cupboard or Box.">
+          <Select
+            id="item-location"
+            value={locationId}
+            onChange={(event) => setLocationId(event.target.value)}
+            aria-describedby="item-location-hint"
+          >
+            <option value="">No location</option>
+            {selectedLocationHidden ? (
+              <option value={locationId}>
+                {locations.find((location) => location.id === locationId)?.name ?? 'Saved location'}
+              </option>
+            ) : null}
+            {roomLocations.map((location) => (
+              <option key={location.id} value={location.id}>
+                {location.name}
+              </option>
+            ))}
+          </Select>
+          <button
+            type="button"
+            onClick={() => {
+              setNewLocationOpen((value) => !value)
+              setInlineError((prev) => ({ ...prev, location: null }))
+            }}
+            aria-expanded={newLocationOpen}
+            className="mt-1.5 inline-flex w-fit items-center gap-1.5 text-sm font-bold text-primary hover:underline"
+          >
+            {newLocationOpen ? <X className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}
+            {newLocationOpen ? 'Cancel' : 'New location'}
+          </button>
+          {newLocationOpen ? (
+            <InlineAdd
+              id="new-location-name"
+              label="New location name"
+              placeholder="e.g. Top shelf"
+              maxLength={LIMITS.locationName}
+              pending={inlineBusy === 'location'}
+              error={inlineError.location ?? null}
+              onAdd={handleInlineLocation}
+            />
+          ) : null}
+        </Field>
+
+        <Field id="item-exact-location" label="Exact storage location" hint="Optional — the precise spot inside the room.">
+          <Input
+            id="item-exact-location"
+            value={exactLocation}
+            onChange={(event) => setExactLocation(event.target.value)}
+            maxLength={LIMITS.exactLocation}
+            placeholder="e.g. Top shelf of the wardrobe, inside the blue box"
+            autoComplete="off"
+            aria-describedby="item-exact-location-hint"
+          />
+        </Field>
+
+        <Field id="item-notes" label="Notes" hint="Optional — anything useful to remember.">
+          <Textarea
+            id="item-notes"
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            maxLength={LIMITS.notes}
+            placeholder="e.g. Bought last summer, spare key inside the pouch"
+            aria-describedby="item-notes-hint"
+          />
+        </Field>
+      </section>
+
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => router.push(item ? `/items/${item.id}` : '/home')}
+          disabled={pending}
+          className="h-12 rounded-xl border-border bg-card px-5 text-[15px] font-bold text-foreground hover:bg-muted"
+        >
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          disabled={pending || imageBusy}
+          className="h-12 rounded-xl px-6 text-[15px] font-bold"
+        >
+          {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+          {pending ? 'Saving…' : isEdit ? 'Save changes' : 'Add item'}
+        </Button>
+      </div>
+
+      <p className="text-center text-xs leading-relaxed text-muted-foreground">
+        {isEdit ? (
+          <>
+            Need to go back?{' '}
+            <Link href={`/items/${item?.id}`} className="font-bold text-primary hover:underline">
+              Return to item
+            </Link>
+          </>
+        ) : null}
+      </p>
+    </form>
+  )
+}

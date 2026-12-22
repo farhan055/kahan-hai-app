@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { BottomTabBar } from '@/components/app-shell/bottom-tab-bar'
 import { Sidebar } from '@/components/app-shell/sidebar'
+import { TopBar } from '@/components/app-shell/top-bar'
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
@@ -15,9 +16,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Sidebar />
 
       <div className="flex min-w-0 flex-1 flex-col">
+        <TopBar />
         <main
           id="main-content"
-          className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-4 sm:px-6 sm:pt-6 md:pb-12 lg:px-10 lg:pt-8"
+          className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-5 sm:px-6 sm:pt-6 md:pb-12 lg:px-10 lg:pt-8"
         >
           {children}
         </main>
