@@ -34,7 +34,7 @@ export function SiteFooter({ variant = 'page', className }: SiteFooterProps) {
         <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-4 text-center sm:flex-row sm:items-center sm:justify-between sm:text-left">
           <div className="flex flex-col items-center gap-1 sm:items-start">
             <BrandLockup href="/home" size="sm" tagline={false} />
-            <p className="text-xs font-semibold leading-relaxed text-muted-foreground">{TAGLINE}</p>
+            <p className="text-xs font-semibold leading-relaxed text-primary">{TAGLINE}</p>
           </div>
           <div className="flex flex-col items-center gap-1.5 sm:items-end">
             <nav aria-label="Legal" className="flex flex-wrap items-center justify-center gap-x-1 gap-y-1">
@@ -58,7 +58,7 @@ export function SiteFooter({ variant = 'page', className }: SiteFooterProps) {
       <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-4 px-5 py-6 text-center sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:text-left">
         <div className="flex flex-col items-center gap-1 lg:items-start">
           <BrandLockup href="/" size="sm" tagline={false} />
-          <p className="text-xs font-semibold leading-relaxed text-muted-foreground">{TAGLINE}</p>
+          <p className="text-xs font-semibold leading-relaxed text-primary">{TAGLINE}</p>
         </div>
         <nav aria-label="Legal" className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1">
           <FooterLink href="/privacy-policy">Privacy Policy</FooterLink>

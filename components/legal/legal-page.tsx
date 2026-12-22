@@ -117,14 +117,14 @@ export function LegalPage({ kind, eyebrow, title, description, updated, note, se
 
             <div className="relative mx-auto w-full max-w-[240px] md:max-w-none">
               <div className="rounded-[2rem] border border-white/80 bg-card p-4 shadow-card ring-1 ring-primary/10">
-                <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-secondary via-card to-secondary">
+                <div className="overflow-hidden rounded-3xl bg-white ring-1 ring-primary/10">
                   <Image
-                    src="/images/mascot-square.webp"
+                    src="/images/logo-full.webp"
                     alt="Kahan Hai? Thinking House mascot holding a magnifying glass"
-                    width={512}
-                    height={512}
+                    width={1000}
+                    height={1000}
                     priority
-                    className="h-auto w-full object-cover"
+                    className="block h-auto w-full object-contain"
                   />
                 </div>
                 <p className="mt-3 text-center text-xs font-semibold leading-relaxed text-muted-foreground">
