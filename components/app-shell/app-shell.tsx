@@ -1,0 +1,29 @@
+import type { ReactNode } from 'react'
+import { BottomTabBar } from '@/components/app-shell/bottom-tab-bar'
+import { Sidebar } from '@/components/app-shell/sidebar'
+
+export function AppShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-h-dvh bg-background">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-primary-foreground"
+      >
+        Skip to content
+      </a>
+
+      <Sidebar />
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <main
+          id="main-content"
+          className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-4 sm:px-6 sm:pt-6 md:pb-12 lg:px-10 lg:pt-8"
+        >
+          {children}
+        </main>
+      </div>
+
+      <BottomTabBar />
+    </div>
+  )
+}

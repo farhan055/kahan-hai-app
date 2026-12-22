@@ -1,0 +1,50 @@
+import { Search, X } from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { cn } from '@/lib/utils'
+
+type SearchFieldProps = {
+  id: string
+  value: string
+  onChange: (value: string) => void
+  className?: string
+}
+
+export function SearchField({ id, value, onChange, className }: SearchFieldProps) {
+  return (
+    <form
+      role="search"
+      onSubmit={(event) => event.preventDefault()}
+      className={cn('relative', className)}
+    >
+      <label htmlFor={id} className="sr-only">
+        Search saved items
+      </label>
+      <Search
+        className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
+        aria-hidden
+      />
+      <Input
+        id={id}
+        name="q"
+        type="search"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder="Search items..."
+        autoComplete="off"
+        spellCheck={false}
+        enterKeyHint="search"
+        className="pl-12 pr-12 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:appearance-none"
+      />
+      {value ? (
+        <button
+          type="button"
+          onClick={() => onChange('')}
+          aria-label="Clear search"
+          className="absolute right-2.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <X className="size-4" aria-hidden />
+        </button>
+      ) : null}
+    </form>
+  )
+}

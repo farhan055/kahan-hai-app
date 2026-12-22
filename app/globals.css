@@ -1,0 +1,146 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+@theme inline {
+  --font-sans: var(--font-inter), 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-strong: var(--primary-strong);
+  --color-primary-deep: var(--primary-deep);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  --shadow-soft: 0 1px 2px rgb(16 35 75 / 0.04), 0 12px 28px -18px rgb(23 105 245 / 0.28);
+  --shadow-card: 0 2px 6px rgb(16 35 75 / 0.04), 0 20px 40px -24px rgb(16 35 75 / 0.28);
+  --shadow-float: 0 24px 48px -20px rgb(23 105 245 / 0.55);
+}
+
+:root {
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #10234b;
+  --card: #ffffff;
+  --card-foreground: #10234b;
+  --popover: #ffffff;
+  --popover-foreground: #10234b;
+  --primary: #1769f5;
+  --primary-foreground: #ffffff;
+  --primary-strong: #0f4fd8;
+  --primary-deep: #0a2f8f;
+  --secondary: #eef4ff;
+  --secondary-foreground: #1769f5;
+  --muted: #f4f8fe;
+  --muted-foreground: #5c6f92;
+  --accent: #eef4ff;
+  --accent-foreground: #10234b;
+  --destructive: #e5484d;
+  --destructive-foreground: #ffffff;
+  --border: #e1eaf8;
+  --input: #d7e4f8;
+  --ring: #1769f5;
+  --radius: 0.875rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 22%, transparent);
+  }
+}
+
+@keyframes kh-screen-enter {
+  from {
+    opacity: 0;
+    transform: perspective(1400px) translate3d(0, 24px, -140px) rotateX(5deg);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(1400px) translate3d(0, 0, 0) rotateX(0deg);
+  }
+}
+
+@keyframes kh-step-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, 0, -40px) rotateY(-5deg);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotateY(0deg);
+  }
+}
+
+@keyframes kh-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@layer utilities {
+  .screen-enter {
+    animation: kh-screen-enter 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .step-enter {
+    animation: kh-step-enter 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .fade-up {
+    animation: kh-fade-up 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  /* Softens the bottom edge of the mascot mark, which is cropped from the full logo artwork. */
+  .brand-fade {
+    -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-enter,
+  .step-enter,
+  .fade-up {
+    animation: none;
+  }
+}
