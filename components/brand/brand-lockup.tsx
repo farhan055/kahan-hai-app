@@ -12,6 +12,8 @@ type BrandLockupProps = {
   className?: string
   tagline?: boolean
   taglineClassName?: string
+  markClassName?: string
+  nameClassName?: string
 }
 
 const MARK_CLASSES: Record<NonNullable<BrandLockupProps['size']>, string> = {
@@ -39,9 +41,17 @@ export function BrandLockup({
   className,
   tagline = true,
   taglineClassName,
+  markClassName,
+  nameClassName,
 }: BrandLockupProps) {
   const mark = (
-    <span className={cn('block shrink-0 overflow-hidden bg-white ring-1 ring-primary/10', MARK_CLASSES[size])}>
+    <span
+      className={cn(
+        'block shrink-0 overflow-hidden bg-white ring-1 ring-primary/10',
+        MARK_CLASSES[size],
+        markClassName,
+      )}
+    >
       <Image
         src="/images/logo-full.webp"
         alt={variant === 'mark' ? 'Kahan Hai?' : ''}
@@ -61,7 +71,11 @@ export function BrandLockup({
         {mark}
         <span className="flex min-w-0 flex-col">
           <span
-            className={cn('font-extrabold leading-tight tracking-tight text-foreground', NAME_CLASSES[size])}
+            className={cn(
+              'font-extrabold leading-tight tracking-tight text-foreground',
+              NAME_CLASSES[size],
+              nameClassName,
+            )}
           >
             {BRAND_NAME}
           </span>

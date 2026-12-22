@@ -13,41 +13,73 @@ import { clearGuestMode, markGuestMode } from '@/lib/auth/guest'
 import { describeAuthError, isValidEmail } from '@/lib/auth/messages'
 import { createClient } from '@/lib/supabase/client'
 
+type LoginField = 'email' | 'password'
+type LoginErrors = Partial<Record<LoginField, string>>
+
 export function LoginForm() {
   const router = useRouter()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [errors, setErrors] = useState<{ email?: string; password?: string }>({})
+  const [touched, setTouched] = useState<Partial<Record<LoginField, boolean>>>({})
+  const [submitted, setSubmitted] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+
+  function validate(): LoginErrors {
+    const next: LoginErrors = {}
+    if (!email.trim()) next.email = 'Email address is required.'
+    else if (!isValidEmail(email)) next.email = 'Enter a valid email address, like you@example.com.'
+    if (!password) next.password = 'Password is required.'
+    return next
+  }
+
+  const liveErrors = validate()
+
+  function shownError(name: LoginField) {
+    return submitted || touched[name] ? liveErrors[name] : undefined
+  }
+
+  function markTouched(name: LoginField) {
+    setTouched((current) => (current[name] ? current : { ...current, [name]: true }))
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending) return
 
-    const nextErrors: { email?: string; password?: string } = {}
-    if (!isValidEmail(email)) nextErrors.email = 'Enter a valid email address.'
-    if (!password) nextErrors.password = 'Enter your password.'
-    setErrors(nextErrors)
+    setSubmitted(true)
     setFormError(null)
-    if (Object.keys(nextErrors).length > 0) return
 
-    setPending(true)
-    const supabase = createClient()
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
-
-    if (error) {
-      setFormError(describeAuthError(error, 'login'))
-      setPending(false)
+    const nextErrors = validate()
+    const firstInvalid = nextErrors.email ? 'login-email' : nextErrors.password ? 'login-password' : null
+    if (firstInvalid) {
+      const target = document.getElementById(firstInvalid)
+      window.requestAnimationFrame(() => target?.focus())
       return
     }
 
-    clearGuestMode()
-    router.replace('/home')
-    router.refresh()
+    setPending(true)
+    try {
+      const supabase = createClient()
+      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+
+      if (error) {
+        setFormError(describeAuthError(error, 'login'))
+        setPending(false)
+        return
+      }
+
+      clearGuestMode()
+      router.replace('/home')
+      router.refresh()
+    } catch {
+      setFormError('Could not log you in right now. Check your connection and try again.')
+      setPending(false)
+    }
   }
 
   function handleGuest() {
+    if (pending) return
     markGuestMode()
     router.replace('/home')
   }
@@ -60,7 +92,7 @@ export function LoginForm() {
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
         {formError ? <FormMessage tone="error">{formError}</FormMessage> : null}
 
-        <Field id="login-email" label="Email" error={errors.email}>
+        <Field id="login-email" label="Email address" required error={shownError('email')}>
           <Input
             id="login-email"
             type="email"
@@ -68,26 +100,36 @@ export function LoginForm() {
             autoComplete="email"
             placeholder="you@example.com"
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            aria-invalid={Boolean(errors.email)}
-            aria-describedby={errors.email ? 'login-email-error' : undefined}
+            required
+            onChange={(event) => {
+              setEmail(event.target.value)
+              setFormError(null)
+            }}
+            onBlur={() => markTouched('email')}
+            aria-invalid={Boolean(shownError('email'))}
+            aria-describedby={shownError('email') ? 'login-email-error' : undefined}
           />
         </Field>
 
-        <Field id="login-password" label="Password" error={errors.password}>
+        <Field id="login-password" label="Password" required error={shownError('password')}>
           <PasswordInput
             id="login-password"
             autoComplete="current-password"
             placeholder="Enter your password"
             value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            aria-invalid={Boolean(errors.password)}
-            aria-describedby={errors.password ? 'login-password-error' : undefined}
+            required
+            onChange={(event) => {
+              setPassword(event.target.value)
+              setFormError(null)
+            }}
+            onBlur={() => markTouched('password')}
+            aria-invalid={Boolean(shownError('password'))}
+            aria-describedby={shownError('password') ? 'login-password-error' : undefined}
           />
         </Field>
 
         <div className="-mt-1 flex justify-end">
-          <Link href="/auth/forgot-password" className="text-sm font-semibold text-primary hover:underline">
+          <Link href="/auth/forgot-password" className="rounded-md text-sm font-semibold text-primary hover:underline">
             Forgot password?
           </Link>
         </div>
@@ -110,6 +152,7 @@ export function LoginForm() {
         type="button"
         variant="outline"
         onClick={handleGuest}
+        disabled={pending}
         className="h-12 w-full rounded-2xl border-border bg-card text-[15px] font-bold text-foreground hover:bg-muted"
       >
         <UserRound className="size-[18px]" aria-hidden />

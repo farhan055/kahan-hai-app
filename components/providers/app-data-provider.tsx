@@ -54,7 +54,7 @@ const EMPTY_PROFILE: ProfileRecord = { firstName: '', lastName: '' }
 
 export type AuthMode = 'cloud' | 'guest'
 export type SyncState = 'idle' | 'syncing' | 'offline' | 'error'
-export type AuthUser = { id: string; email: string }
+export type AuthUser = { id: string; email: string; firstName?: string; lastName?: string }
 
 export type AddItemResult = { ok: true; id: string } | { ok: false; error: string }
 type ActionResult = { ok: true } | { ok: false; error: string }

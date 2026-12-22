@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Camera, CloudOff, ShieldCheck } from 'lucide-react'
 import { BrandLockup } from '@/components/brand/brand-lockup'
+import { SiteFooter } from '@/components/brand/site-footer'
 
 type AuthShellProps = {
   title: string
@@ -17,13 +18,13 @@ const HIGHLIGHTS = [
 
 export function AuthShell({ title, subtitle, children, footer }: AuthShellProps) {
   return (
-    <main className="screen-enter relative min-h-dvh overflow-hidden bg-background">
+    <main className="screen-enter relative flex min-h-dvh flex-col overflow-hidden bg-background">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-gradient-to-b from-secondary via-secondary/70 to-transparent"
       />
 
-      <div className="relative mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-5 py-6 sm:px-8 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] lg:items-center lg:gap-14 lg:py-10">
+      <div className="relative mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 py-6 sm:px-8 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] lg:items-center lg:gap-14 lg:py-10">
         <section className="hidden flex-col lg:flex">
           <BrandLockup href="/" />
 
@@ -71,6 +72,8 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
           </div>
         </section>
       </div>
+
+      <SiteFooter className="mt-auto" />
     </main>
   )
 }

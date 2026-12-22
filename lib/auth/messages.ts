@@ -53,7 +53,41 @@ export function isValidEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim())
 }
 
+export type PasswordRule = {
+  id: 'length' | 'uppercase' | 'lowercase' | 'number'
+  label: string
+  met: boolean
+}
+
+export function passwordRules(password: string): PasswordRule[] {
+  return [
+    { id: 'length', label: '8+ characters', met: password.length >= 8 },
+    { id: 'uppercase', label: 'Uppercase letter', met: /[A-Z]/.test(password) },
+    { id: 'lowercase', label: 'Lowercase letter', met: /[a-z]/.test(password) },
+    { id: 'number', label: 'At least one number', met: /\d/.test(password) },
+  ]
+}
+
+export type PasswordStrength = {
+  score: 0 | 1 | 2 | 3 | 4
+  label: 'Empty' | 'Weak' | 'Fair' | 'Good' | 'Strong'
+}
+
+const STRENGTH_LABELS: PasswordStrength['label'][] = ['Empty', 'Weak', 'Fair', 'Good', 'Strong']
+
+export function passwordStrength(password: string): PasswordStrength {
+  if (!password) return { score: 0, label: 'Empty' }
+
+  const met = passwordRules(password).filter((rule) => rule.met).length
+  const score = Math.min(4, met) as PasswordStrength['score']
+  return { score, label: STRENGTH_LABELS[score] }
+}
+
 export function passwordProblem(password: string): string | null {
-  if (password.length < 8) return 'Password must be at least 8 characters long.'
+  const [length, uppercase, lowercase, number] = passwordRules(password)
+  if (!length.met) return 'Password must be at least 8 characters long.'
+  if (!uppercase.met) return 'Password must include at least one uppercase letter.'
+  if (!lowercase.met) return 'Password must include at least one lowercase letter.'
+  if (!number.met) return 'Password must include at least one number.'
   return null
 }

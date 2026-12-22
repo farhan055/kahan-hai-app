@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { BottomTabBar } from '@/components/app-shell/bottom-tab-bar'
 import { Sidebar } from '@/components/app-shell/sidebar'
 import { TopBar } from '@/components/app-shell/top-bar'
+import { SiteFooter } from '@/components/brand/site-footer'
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
@@ -23,6 +24,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           {children}
         </main>
+        <SiteFooter variant="app" />
       </div>
 
       <BottomTabBar />

@@ -1,6 +1,6 @@
 function GoogleIcon() {
   return (
-    <svg viewBox="0 0 48 48" aria-hidden className="size-5 shrink-0">
+    <svg viewBox="0 0 48 48" aria-hidden className="size-[18px] shrink-0 sm:size-5">
       <path
         fill="#EA4335"
         d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
@@ -28,11 +28,11 @@ export function GoogleButton() {
         type="button"
         disabled
         aria-describedby="google-coming-soon"
-        className="flex h-12 w-full cursor-not-allowed items-center justify-center gap-3 rounded-2xl border border-border bg-card px-4 text-[15px] font-bold text-foreground opacity-70 shadow-soft"
+        className="flex h-12 w-full cursor-not-allowed items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-border bg-card px-3 text-[13.5px] font-bold text-foreground opacity-70 shadow-soft sm:gap-3 sm:px-4 sm:text-[15px]"
       >
         <GoogleIcon />
         <span>Continue with Google</span>
-        <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-primary">
+        <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary sm:px-2 sm:text-[11px]">
           Coming soon
         </span>
       </button>

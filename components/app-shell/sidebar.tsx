@@ -10,20 +10,27 @@ import { PRIMARY_NAV, isNavActive } from '@/lib/navigation'
 import { cn } from '@/lib/utils'
 
 const NAV_ITEM_CLASSES =
-  'flex h-11 w-full items-center justify-center gap-3 rounded-xl text-sm font-semibold transition-colors lg:justify-start lg:px-3.5'
+  'kh-nav-item flex h-11 w-full items-center justify-center gap-3 rounded-xl text-sm font-semibold transition-colors lg:justify-start lg:px-3.5'
 
 export function Sidebar() {
   const pathname = usePathname()
 
   return (
-    <aside className="sticky top-0 hidden h-dvh w-20 shrink-0 flex-col border-r border-border bg-card px-3 py-5 md:flex lg:w-[272px] lg:px-5">
-      <div className="flex flex-col items-center lg:items-start">
-        <BrandLockup href="/home" variant="mark" className="lg:hidden" />
-        <BrandLockup href="/home" size="lg" className="hidden lg:inline-flex" />
+    <aside className="kh-sidebar sticky top-0 hidden h-dvh max-h-dvh w-20 shrink-0 flex-col overflow-hidden border-r border-border bg-card px-3 py-5 md:flex lg:w-[272px] lg:px-5">
+      <div className="flex shrink-0 flex-col items-center lg:items-start">
+        <BrandLockup href="/home" variant="mark" className="lg:hidden" markClassName="kh-sidebar-mark" />
+        <BrandLockup
+          href="/home"
+          size="lg"
+          className="hidden lg:inline-flex"
+          markClassName="kh-sidebar-mark"
+          nameClassName="kh-sidebar-name"
+          taglineClassName="kh-sidebar-tagline"
+        />
       </div>
 
-      <nav aria-label="Primary" className="mt-8 flex flex-1 flex-col">
-        <ul className="flex flex-col gap-1.5">
+      <nav aria-label="Primary" className="kh-sidebar-nav mt-6 flex min-h-0 flex-1 flex-col">
+        <ul className="kh-nav-list flex shrink-0 flex-col gap-1.5">
           {PRIMARY_NAV.map((item) => {
             const Icon = item.icon
             const active = isNavActive(pathname, item.href)
@@ -48,23 +55,20 @@ export function Sidebar() {
           })}
         </ul>
 
-        <div className="mt-6">
+        <div className="kh-add-wrap mt-5 shrink-0">
           <Link
             href="/items/new"
-            className={cn(
-              buttonVariants(),
-              'h-11 w-full rounded-xl px-0 text-[15px] font-bold lg:px-4',
-            )}
+            className={cn(buttonVariants(), 'kh-add-btn h-11 w-full rounded-xl px-0 text-[15px] font-bold lg:px-4')}
           >
             <Plus className="size-5" aria-hidden />
             <span className="sr-only lg:not-sr-only">Add Item</span>
           </Link>
         </div>
 
-        <div className="mt-auto hidden flex-col gap-3 lg:flex">
-          <div className="rounded-2xl bg-muted p-4">
-            <p className="text-sm font-bold text-foreground">Quick tip</p>
-            <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+        <div className="kh-sidebar-extras mt-auto hidden min-h-0 shrink-0 flex-col gap-3 pt-4 lg:flex">
+          <div className="kh-tip rounded-2xl bg-muted p-4">
+            <p className="kh-tip-title text-sm font-bold text-foreground">Quick tip</p>
+            <p className="kh-tip-text mt-1 text-pretty text-[13px] leading-relaxed text-muted-foreground">
               Add a photo, room and exact spot. Dhoondhna phir paanch second ka kaam.
             </p>
           </div>

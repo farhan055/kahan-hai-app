@@ -7,15 +7,24 @@ type FieldProps = {
   label: string
   error?: string | null
   hint?: string
+  required?: boolean
   children: ReactNode
   className?: string
 }
 
-export function Field({ id, label, error, hint, children, className }: FieldProps) {
+export function Field({ id, label, error, hint, required = false, children, className }: FieldProps) {
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
       <label htmlFor={id} className="text-sm font-bold text-foreground">
         {label}
+        {required ? (
+          <>
+            <span aria-hidden className="ml-0.5 text-destructive">
+              *
+            </span>
+            <span className="sr-only"> (required)</span>
+          </>
+        ) : null}
       </label>
       {children}
       {error ? (

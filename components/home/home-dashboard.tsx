@@ -20,11 +20,13 @@ const TIPS = [
 ]
 
 export function HomeDashboard() {
-  const { status, items, profile, mode } = useAppData()
+  const { status, items, profile, mode, user } = useAppData()
 
   if (status === 'loading') return <PageLoading />
 
-  const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(' ')
+  const fullName = [profile.firstName || user?.firstName, profile.lastName || user?.lastName]
+    .filter(Boolean)
+    .join(' ')
   const favourites = items.filter((item) => item.isFavourite)
   const favouriteCount = favourites.length
   const recent = items.slice(0, 4)

@@ -7,7 +7,7 @@ export function Select({ className, children, ...props }: ComponentProps<'select
     <div className="relative">
       <select
         className={cn(
-          'h-12 w-full appearance-none rounded-2xl border border-border bg-card pl-4 pr-10 text-[15px] text-foreground shadow-soft outline-none transition-colors focus:border-primary/50 focus-visible:ring-4 focus-visible:ring-primary/15',
+          'h-12 w-full appearance-none rounded-2xl border border-border bg-card pl-4 pr-10 text-[15px] text-foreground shadow-soft outline-none transition-colors focus:border-primary/50 focus-visible:ring-4 focus-visible:ring-primary/15 aria-invalid:border-destructive/70 aria-invalid:bg-destructive/5 aria-invalid:focus:border-destructive aria-invalid:focus-visible:ring-destructive/15',
           className,
         )}
         {...props}

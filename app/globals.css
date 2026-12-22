@@ -138,3 +138,157 @@
     animation: none;
   }
 }
+
+/* Sidebar height adaptation: the rail always fits the viewport without its own scrollbar. */
+@media (max-height: 900px) {
+  .kh-sidebar {
+    padding-top: 0.875rem;
+    padding-bottom: 0.875rem;
+  }
+
+  .kh-sidebar-nav {
+    margin-top: 1rem;
+  }
+
+  .kh-nav-list {
+    gap: 0.25rem;
+  }
+
+  .kh-nav-item {
+    height: 2.375rem;
+    font-size: 0.8125rem;
+  }
+
+  .kh-add-wrap {
+    margin-top: 0.75rem;
+  }
+
+  .kh-add-btn {
+    height: 2.5rem;
+    font-size: 0.875rem;
+  }
+
+  .kh-sidebar-extras {
+    gap: 0.5rem;
+    padding-top: 0.5rem;
+  }
+
+  .kh-tip,
+  .kh-sync-card {
+    padding: 0.75rem;
+    border-radius: 1rem;
+  }
+
+  .kh-tip-title,
+  .kh-sync-title {
+    font-size: 0.8125rem;
+  }
+
+  .kh-tip-text,
+  .kh-sync-text {
+    font-size: 0.75rem;
+    line-height: 1.45;
+  }
+
+  .kh-sync-link {
+    font-size: 0.75rem;
+  }
+
+  .kh-sidebar-mark {
+    width: 3rem;
+    height: 3rem;
+    border-radius: 0.875rem;
+  }
+
+  .kh-sidebar-name {
+    font-size: 1.0625rem;
+  }
+
+  .kh-sidebar-tagline {
+    font-size: 0.6875rem;
+  }
+}
+
+@media (max-height: 740px) {
+  .kh-sidebar {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+  }
+
+  .kh-sidebar-nav {
+    margin-top: 0.75rem;
+  }
+
+  .kh-nav-item {
+    height: 2.125rem;
+  }
+
+  .kh-nav-item > svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+
+  .kh-add-wrap {
+    margin-top: 0.625rem;
+  }
+
+  .kh-add-btn {
+    height: 2.375rem;
+  }
+
+  .kh-tip,
+  .kh-sync-card {
+    padding: 0.625rem 0.75rem;
+  }
+
+  .kh-sidebar-mark {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 0.75rem;
+  }
+
+  .kh-sidebar-name {
+    font-size: 1rem;
+  }
+
+  .kh-sidebar-tagline {
+    font-size: 0.625rem;
+  }
+}
+
+@media (max-height: 620px) {
+  .kh-tip {
+    display: none;
+  }
+}
+
+@media (max-height: 540px) {
+  .kh-sidebar {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .kh-nav-list {
+    gap: 0.125rem;
+  }
+
+  .kh-nav-item {
+    height: 1.875rem;
+  }
+
+  .kh-add-wrap {
+    margin-top: 0.5rem;
+  }
+
+  .kh-add-btn {
+    height: 2.125rem;
+  }
+
+  .kh-sync-text {
+    display: none;
+  }
+
+  .kh-sync-card {
+    padding: 0.5rem 0.75rem;
+  }
+}

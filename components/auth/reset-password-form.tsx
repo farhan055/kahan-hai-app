@@ -90,7 +90,7 @@ export function ResetPasswordForm({ hasSession }: { hasSession: boolean }) {
         id="reset-password"
         label="New password"
         error={errors.password}
-        hint={errors.password ? undefined : 'At least 8 characters. Mix letters, numbers and a symbol.'}
+        hint={errors.password ? undefined : 'At least 8 characters with uppercase, lowercase and a number.'}
       >
         <PasswordInput
           id="reset-password"

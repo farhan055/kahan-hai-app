@@ -16,10 +16,14 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   if (!user && !isGuest) redirect('/auth/login')
 
+  const metadata = (user?.user_metadata ?? {}) as { first_name?: unknown; last_name?: unknown }
+  const firstName = typeof metadata.first_name === 'string' ? metadata.first_name : ''
+  const lastName = typeof metadata.last_name === 'string' ? metadata.last_name : ''
+
   return (
     <AppDataProvider
       mode={user ? 'cloud' : 'guest'}
-      user={user ? { id: user.id, email: user.email ?? '' } : null}
+      user={user ? { id: user.id, email: user.email ?? '', firstName, lastName } : null}
     >
       <AppShell>{children}</AppShell>
     </AppDataProvider>

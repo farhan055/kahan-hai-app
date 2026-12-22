@@ -110,6 +110,8 @@ export function ItemForm({ item }: ItemFormProps) {
   const [inlineError, setInlineError] = useState<{ category?: string | null; room?: string | null; location?: string | null }>({})
 
   const [nameError, setNameError] = useState<string | null>(null)
+  const [categoryError, setCategoryError] = useState<string | null>(null)
+  const [placementError, setPlacementError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
 
@@ -149,6 +151,7 @@ export function ItemForm({ item }: ItemFormProps) {
 
   function handleRoomChange(nextRoomId: string) {
     setRoomId(nextRoomId)
+    if (placementError) setPlacementError(null)
     if (!locationId) return
     const location = locations.find((entry) => entry.id === locationId)
     if (location && location.roomId !== null && location.roomId !== nextRoomId) {
@@ -166,6 +169,7 @@ export function ItemForm({ item }: ItemFormProps) {
       return false
     }
     setCategoryId(result.id)
+    setCategoryError(null)
     setNewCategoryOpen(false)
     return true
   }
@@ -180,6 +184,7 @@ export function ItemForm({ item }: ItemFormProps) {
       return false
     }
     setRoomId(result.id)
+    setPlacementError(null)
     setNewRoomOpen(false)
     return true
   }
@@ -194,6 +199,7 @@ export function ItemForm({ item }: ItemFormProps) {
       return false
     }
     setLocationId(result.id)
+    setPlacementError(null)
     setNewLocationOpen(false)
     return true
   }
@@ -203,17 +209,25 @@ export function ItemForm({ item }: ItemFormProps) {
     if (pending || imageBusy) return
 
     const trimmedName = name.trim()
-    if (!trimmedName) {
-      setNameError('Give this item a name, e.g. “Laptop charger”.')
-      return
-    }
-    if (trimmedName.length > LIMITS.itemName) {
-      setNameError(`Name must be ${LIMITS.itemName} characters or fewer.`)
+    const nextNameError = !trimmedName
+      ? 'Give this item a name, e.g. “Laptop charger”.'
+      : trimmedName.length > LIMITS.itemName
+        ? `Name must be ${LIMITS.itemName} characters or fewer.`
+        : null
+    const nextCategoryError = !categoryId ? 'Choose a category for this item.' : null
+    const nextPlacementError = !roomId && !locationId ? 'Choose a room or a storage location.' : null
+
+    setNameError(nextNameError)
+    setCategoryError(nextCategoryError)
+    setPlacementError(nextPlacementError)
+    setFormError(null)
+
+    if (nextNameError || nextCategoryError || nextPlacementError) {
+      const firstInvalid = nextNameError ? 'item-name' : nextCategoryError ? 'item-category' : 'item-room'
+      window.requestAnimationFrame(() => document.getElementById(firstInvalid)?.focus())
       return
     }
 
-    setNameError(null)
-    setFormError(null)
     setPending(true)
 
     const input = {
@@ -339,7 +353,7 @@ export function ItemForm({ item }: ItemFormProps) {
           Details
         </h2>
 
-        <Field id="item-name" label="Item name" error={nameError}>
+        <Field id="item-name" label="Item name" required error={nameError}>
           <Input
             id="item-name"
             value={name}
@@ -356,13 +370,18 @@ export function ItemForm({ item }: ItemFormProps) {
           />
         </Field>
 
-        <Field id="item-category" label="Category">
+        <Field id="item-category" label="Category" required error={categoryError}>
           <Select
             id="item-category"
             value={categoryId}
-            onChange={(event) => setCategoryId(event.target.value)}
+            onChange={(event) => {
+              setCategoryId(event.target.value)
+              if (categoryError) setCategoryError(null)
+            }}
+            aria-invalid={Boolean(categoryError)}
+            aria-describedby={categoryError ? 'item-category-error' : undefined}
           >
-            <option value="">No category</option>
+            <option value="">Select a category</option>
             {categories.map((category) => (
               <option key={category.id} value={category.id}>
                 {category.name}
@@ -394,9 +413,15 @@ export function ItemForm({ item }: ItemFormProps) {
           ) : null}
         </Field>
 
-        <Field id="item-room" label="Room">
-          <Select id="item-room" value={roomId} onChange={(event) => handleRoomChange(event.target.value)}>
-            <option value="">No room</option>
+        <Field id="item-room" label="Room" required error={placementError}>
+          <Select
+            id="item-room"
+            value={roomId}
+            onChange={(event) => handleRoomChange(event.target.value)}
+            aria-invalid={Boolean(placementError)}
+            aria-describedby={placementError ? 'item-room-error' : undefined}
+          >
+            <option value="">Select a room</option>
             {rooms.map((room) => (
               <option key={room.id} value={room.id}>
                 {room.name}
@@ -428,14 +453,24 @@ export function ItemForm({ item }: ItemFormProps) {
           ) : null}
         </Field>
 
-        <Field id="item-location" label="Location" hint="A spot type like Drawer, Shelf, Cupboard or Box.">
+        <Field
+          id="item-location"
+          label="Storage location"
+          hint="A spot type like Drawer, Shelf, Cupboard or Box. Choose a room above, or use this on its own."
+        >
           <Select
             id="item-location"
             value={locationId}
-            onChange={(event) => setLocationId(event.target.value)}
-            aria-describedby="item-location-hint"
+            onChange={(event) => {
+              setLocationId(event.target.value)
+              if (placementError) setPlacementError(null)
+            }}
+            aria-invalid={Boolean(placementError)}
+            aria-describedby={
+              placementError ? 'item-location-hint item-room-error' : 'item-location-hint'
+            }
           >
-            <option value="">No location</option>
+            <option value="">Select a storage location</option>
             {selectedLocationHidden ? (
               <option value={locationId}>
                 {locations.find((location) => location.id === locationId)?.name ?? 'Saved location'}

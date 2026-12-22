@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { ArrowRight, UserPlus } from 'lucide-react'
 import { BrandLockup } from '@/components/brand/brand-lockup'
+import { SiteFooter } from '@/components/brand/site-footer'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -187,6 +188,8 @@ export function OnboardingFlow() {
           </section>
         </div>
       </div>
+
+      <SiteFooter className="mt-auto" />
     </main>
   )
 }
