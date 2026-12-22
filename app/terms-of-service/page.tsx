@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import { publicPageMetadata } from '@/lib/seo'
 import {
   Ban,
   Camera,
@@ -17,11 +17,11 @@ import {
 } from 'lucide-react'
 import { LegalPage, type LegalSection } from '@/components/legal/legal-page'
 
-export const metadata: Metadata = {
-  title: 'Terms of Service',
-  description:
-    'The terms that apply when you use Kahan Hai?, including accounts, guest mode, photos, backups and service availability.',
-}
+export const metadata = publicPageMetadata(
+  'Terms of Service',
+  'The terms that apply when you use Kahan Hai?, including accounts, guest mode, photos, backups and service availability.',
+  '/terms-of-service',
+)
 
 const UPDATED = '22 December 2026'
 

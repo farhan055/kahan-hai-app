@@ -1,5 +1,7 @@
 export type EmailKind =
   | 'welcome'
+  | 'signup_verification'
+  | 'password_recovery'
   | 'privacy_update'
   | 'terms_update'
   | 'announcement'

@@ -12,7 +12,7 @@ export default function AuthErrorPage() {
   return (
     <AuthShell
       title="That link didn't work"
-      subtitle="Confirmation and reset links expire after a short time and can only be used once."
+      subtitle="Verification codes expire after a short time and can only be used once."
       footer={
         <>
           Need a fresh link?{' '}

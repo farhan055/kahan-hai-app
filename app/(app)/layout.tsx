@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
@@ -5,6 +6,10 @@ import { AppShell } from '@/components/app-shell/app-shell'
 import { AppDataProvider } from '@/components/providers/app-data-provider'
 import { GUEST_COOKIE } from '@/lib/auth/guest'
 import { createClient } from '@/lib/supabase/server'
+
+export const metadata: Metadata = {
+  robots: { index: false, follow: false, noarchive: true },
+}
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const supabase = await createClient()

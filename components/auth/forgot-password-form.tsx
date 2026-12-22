@@ -1,20 +1,20 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
-import Link from 'next/link'
-import { Loader2, MailCheck } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Field, FormMessage } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { describeAuthError, isValidEmail } from '@/lib/auth/messages'
-import { authCallbackUrl } from '@/lib/auth/redirect-url'
-import { createClient } from '@/lib/supabase/client'
+import { OtpVerificationForm } from '@/components/auth/otp-verification-form'
+import { isValidEmail } from '@/lib/auth/messages'
 
 export function ForgotPasswordForm() {
+  const router = useRouter()
   const [email, setEmail] = useState('')
   const [fieldError, setFieldError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
-  const [sent, setSent] = useState(false)
+  const [codeSent, setCodeSent] = useState(false)
   const [pending, setPending] = useState(false)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -30,48 +30,40 @@ export function ForgotPasswordForm() {
     setFieldError(null)
     setFormError(null)
     setPending(true)
-
-    const supabase = createClient()
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: authCallbackUrl('/auth/reset-password'),
-    })
-
-    setPending(false)
-
-    // Rate-limit errors are shown; everything else gets the neutral confirmation
-    // so the form never reveals whether an account exists.
-    if (error && (error.status === 429 || error.message.toLowerCase().includes('rate limit'))) {
-      setFormError(describeAuthError(error, 'reset'))
-      return
+    try {
+      const response = await fetch('/api/auth/otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ flow: 'recovery', email: email.trim() }),
+      })
+      const result = (await response.json()) as { error?: string }
+      if (!response.ok) {
+        setFormError(result.error || 'Could not send a code right now. Please try again later.')
+        setPending(false)
+        return
+      }
+      setCodeSent(true)
+    } catch {
+      setFormError('Could not send a code right now. Check your connection and try again.')
+    } finally {
+      setPending(false)
     }
-
-    setSent(true)
   }
 
-  if (sent) {
+  if (codeSent) {
     return (
-      <div className="flex flex-col gap-5">
-        <div className="flex flex-col items-center gap-3 rounded-2xl bg-secondary px-4 py-6 text-center">
-          <span className="grid size-12 place-items-center rounded-full bg-card text-primary shadow-soft">
-            <MailCheck className="size-6" aria-hidden />
-          </span>
-          <p className="text-sm leading-relaxed text-foreground/85">
-            If an account exists for <span className="font-bold text-foreground">{email.trim()}</span>, we&apos;ve sent
-            a password reset link. Check your inbox and spam folder.
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => setSent(false)}
-          className="h-12 w-full rounded-2xl border-border bg-card text-[15px] font-bold text-foreground hover:bg-muted"
-        >
-          Use a different email
-        </Button>
-        <Link href="/auth/login" className="text-center text-sm font-bold text-primary hover:underline">
-          Back to log in
-        </Link>
-      </div>
+      <OtpVerificationForm
+        flow="recovery"
+        email={email.trim()}
+        onBack={() => {
+          setCodeSent(false)
+          setFormError(null)
+        }}
+        onVerified={() => {
+          router.replace('/auth/reset-password')
+          router.refresh()
+        }}
+      />
     )
   }
 
@@ -97,16 +89,12 @@ export function ForgotPasswordForm() {
         {pending ? (
           <>
             <Loader2 className="size-4 animate-spin" aria-hidden />
-            Sending link…
+            Sending code…
           </>
         ) : (
-          'Send reset link'
+          'Send verification code'
         )}
       </Button>
-
-      <Link href="/auth/login" className="text-center text-sm font-bold text-primary hover:underline">
-        Back to log in
-      </Link>
     </form>
   )
 }

@@ -272,6 +272,46 @@ function textFooter(config: EmailConfig, options: { preferences?: boolean } = {}
   return lines
 }
 
+function renderAuthOtp(kind: 'signup_verification' | 'password_recovery', data: EmailData, config: EmailConfig): RenderedEmail {
+  const firstName = sanitizeHeaderText(data.firstName, 60)
+  const code = asText(data.code).replace(/\D/g, '').slice(0, 8)
+  const isSignup = kind === 'signup_verification'
+  const subject = isSignup ? 'Your Kahan Hai? verification code' : 'Your Kahan Hai? password reset code'
+  const heading = isSignup ? 'Verify your email address' : 'Reset your password'
+  const preheader = isSignup
+    ? 'Enter this one-time code to finish setting up your Kahan Hai? account.'
+    : 'Enter this one-time code to securely reset your Kahan Hai? password.'
+  const purpose = isSignup
+    ? 'Use this code to verify your email address and finish creating your account.'
+    : 'Use this code to verify your password reset request.'
+  const validity = 'This code can only be used once. If you did not request it, you can safely ignore this email.'
+
+  const html = layout({
+    config,
+    senderEmail: config.supportEmail,
+    subject,
+    preheader,
+    eyebrow: isSignup ? 'Email verification' : 'Password recovery',
+    heading,
+    introHtml: `<p style="margin:0 0 14px 0;">${firstName ? `Hi ${escapeHtml(firstName)},` : 'Hello,'}</p><p style="margin:0 0 14px 0;">${escapeHtml(purpose)}</p>`,
+    bodyHtml: `${callout(`<span style="display:block;margin-bottom:8px;font-size:11px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:${COLOR.muted};">Your 6-digit code</span><strong style="display:block;font-family:monospace;font-size:32px;line-height:1.3;letter-spacing:0.28em;color:${COLOR.ink};">${escapeHtml(code)}</strong>`)}<p style="margin:0 0 10px 0;font-size:13px;color:${COLOR.muted};">${escapeHtml(validity)}</p>`,
+    prefsNote: 'This is a security email related to your Kahan Hai? account.',
+  })
+
+  const text = [
+    firstName ? `Hi ${firstName},` : 'Hello,',
+    '',
+    purpose,
+    '',
+    `Your 6-digit code: ${code}`,
+    '',
+    validity,
+    ...textFooter(config),
+  ].join('\n')
+
+  return { subject, html, text }
+}
+
 function renderWelcome(data: EmailData, config: EmailConfig): RenderedEmail {
   const firstName = sanitizeHeaderText(data.firstName, 60)
   const name = firstName || 'there'
@@ -620,6 +660,9 @@ export function renderEmail(kind: EmailKind, data: EmailData, config: EmailConfi
   switch (kind) {
     case 'welcome':
       return renderWelcome(data, config)
+    case 'signup_verification':
+    case 'password_recovery':
+      return renderAuthOtp(kind, data, config)
     case 'privacy_update':
       return renderLegalUpdate('privacy_update', data, config)
     case 'terms_update':
@@ -638,7 +681,7 @@ export function renderEmail(kind: EmailKind, data: EmailData, config: EmailConfi
 }
 
 export function getTransportForKind(kind: EmailKind, data: EmailData): TransportName {
-  if (kind === 'support_notification') return 'support'
+  if (kind === 'support_notification' || kind === 'signup_verification' || kind === 'password_recovery') return 'support'
   if (kind === 'test') return data.transport === 'support' ? 'support' : 'noreply'
   return 'noreply'
 }
@@ -648,6 +691,10 @@ export function buildPreviewData(kind: EmailKind): EmailData {
   switch (kind) {
     case 'welcome':
       return { firstName: 'Ali' }
+    case 'signup_verification':
+      return { firstName: 'Ali', code: '482951' }
+    case 'password_recovery':
+      return { firstName: 'Ali', code: '482951' }
     case 'privacy_update':
       return {
         firstName: 'Ali',

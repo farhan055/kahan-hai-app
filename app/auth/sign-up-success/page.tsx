@@ -28,7 +28,7 @@ export default function SignUpSuccessPage() {
             <MailCheck className="size-6" aria-hidden />
           </span>
           <p className="text-sm leading-relaxed text-foreground/85">
-            We sent a confirmation link to your email. Open it to activate your account, then come back and log in.
+            Account verification now uses a one-time code sent to your email. Return to sign up to request a fresh code.
           </p>
         </div>
         <p className="text-sm leading-relaxed text-muted-foreground">

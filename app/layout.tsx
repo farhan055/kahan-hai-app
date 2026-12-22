@@ -2,6 +2,7 @@ import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Inter } from 'next/font/google'
 import { ServiceWorkerRegister } from '@/components/pwa/service-worker-register'
+import { SITE_ORIGIN, SOCIAL_IMAGE } from '@/lib/seo'
 import './globals.css'
 
 const inter = Inter({
@@ -14,6 +15,8 @@ const DESCRIPTION =
   'Kahan Hai? remembers where every household item is kept. Save a photo, room and exact location for your cheezein, then find them in seconds — even offline.'
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_ORIGIN),
+  alternates: { canonical: '/' },
   title: {
     default: 'Kahan Hai? — Dhoondhna choro, KAHAN HAI SE POUCHO!',
     template: '%s · Kahan Hai?',
@@ -38,8 +41,16 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Kahan Hai? — Dhoondhna choro, Kahan Hai se poucho!',
     description: DESCRIPTION,
+    url: SITE_ORIGIN,
     siteName: 'Kahan Hai?',
     type: 'website',
+    images: [{ url: SOCIAL_IMAGE, alt: 'Kahan Hai? — household item finder' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Kahan Hai? — Dhoondhna choro, Kahan Hai se poucho!',
+    description: DESCRIPTION,
+    images: [{ url: SOCIAL_IMAGE, alt: 'Kahan Hai? — household item finder' }],
   },
 }
 

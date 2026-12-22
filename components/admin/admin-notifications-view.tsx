@@ -79,6 +79,8 @@ const DOC_TYPE_LABELS: Record<string, string> = {
 
 const PREVIEW_OPTIONS = [
   { value: 'welcome', label: 'Welcome email' },
+  { value: 'signup_verification', label: 'Signup verification code' },
+  { value: 'password_recovery', label: 'Password recovery code' },
   { value: 'privacy_update', label: 'Privacy Policy update' },
   { value: 'terms_update', label: 'Terms of Service update' },
   { value: 'announcement', label: 'Product announcement' },
@@ -89,6 +91,8 @@ const PREVIEW_OPTIONS = [
 
 const KIND_LABELS: Record<string, string> = {
   welcome: 'Welcome',
+  signup_verification: 'Signup verification',
+  password_recovery: 'Password recovery',
   privacy_update: 'Privacy update',
   terms_update: 'Terms update',
   announcement: 'Announcement',

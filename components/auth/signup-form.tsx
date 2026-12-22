@@ -10,11 +10,10 @@ import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/ui/password-input'
 import { AuthDivider, GoogleButton } from '@/components/auth/google-button'
 import { PasswordRequirements } from '@/components/auth/password-requirements'
+import { OtpVerificationForm } from '@/components/auth/otp-verification-form'
 import { clearGuestMode } from '@/lib/auth/guest'
 import { describeAuthError, isValidEmail, passwordProblem } from '@/lib/auth/messages'
-import { authCallbackUrl } from '@/lib/auth/redirect-url'
 import { LIMITS } from '@/lib/defaults'
-import { createClient } from '@/lib/supabase/client'
 
 type FieldErrors = {
   firstName?: string
@@ -51,8 +50,8 @@ export function SignupForm() {
   const [touched, setTouched] = useState<Partial<Record<FieldName, boolean>>>({})
   const [submitted, setSubmitted] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  const [codeSent, setCodeSent] = useState(false)
 
   function validate(): FieldErrors {
     const next: FieldErrors = {}
@@ -103,7 +102,6 @@ export function SignupForm() {
 
     setSubmitted(true)
     setFormError(null)
-    setSuccess(null)
 
     const nextErrors = validate()
     const firstInvalid = FIELD_ORDER.find((name) => nextErrors[name])
@@ -115,36 +113,26 @@ export function SignupForm() {
 
     setPending(true)
     try {
-      const supabase = createClient()
-      const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          data: { first_name: firstName.trim(), last_name: lastName.trim() },
-          emailRedirectTo: authCallbackUrl(),
-        },
+      const response = await fetch('/api/auth/otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          flow: 'signup',
+          email: email.trim(),
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          password,
+        }),
       })
-
-      if (error) {
-        setFormError(describeAuthError(error, 'signup'))
-        setPending(false)
+      const result = (await response.json()) as { error?: string }
+      if (!response.ok) {
+        setFormError(result.error || 'Could not send a verification code. Please try again.')
         return
       }
-
-      if (data.session) {
-        clearGuestMode()
-        void fetch('/api/email/welcome', { method: 'POST' }).catch(() => {})
-        setSuccess('Account created. Opening your dashboard…')
-        window.setTimeout(() => {
-          router.replace('/home')
-          router.refresh()
-        }, 700)
-        return
-      }
-
-      router.replace('/auth/sign-up-success')
+      setCodeSent(true)
     } catch {
       setFormError('Something went wrong while creating your account. Please try again.')
+    } finally {
       setPending(false)
     }
   }
@@ -154,13 +142,28 @@ export function SignupForm() {
     .filter(Boolean)
     .join(' ')
 
+  if (codeSent) {
+    return (
+      <OtpVerificationForm
+        flow="signup"
+        email={email.trim()}
+        onVerified={() => {
+          clearGuestMode()
+          void fetch('/api/email/welcome', { method: 'POST' }).catch(() => {})
+          router.replace('/home')
+          router.refresh()
+        }}
+        onBack={() => setCodeSent(false)}
+      />
+    )
+  }
+
   return (
     <div className="flex flex-col gap-5">
       <GoogleButton />
       <AuthDivider />
 
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-        {success ? <FormMessage tone="success">{success}</FormMessage> : null}
         {formError ? <FormMessage tone="error">{formError}</FormMessage> : null}
 
         <p className="text-xs leading-relaxed text-muted-foreground">
@@ -326,7 +329,7 @@ export function SignupForm() {
 
         <Button
           type="submit"
-          disabled={pending || Boolean(success)}
+          disabled={pending}
           className="mt-1 h-12 w-full rounded-2xl text-[15px] font-bold"
         >
           {pending ? (
