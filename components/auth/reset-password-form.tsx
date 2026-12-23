@@ -2,16 +2,16 @@
 
 import { useState, type FormEvent } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Field, FormMessage } from '@/components/ui/field'
 import { PasswordInput } from '@/components/ui/password-input'
-import { describeAuthError, passwordProblem } from '@/lib/auth/messages'
-import { createClient } from '@/lib/supabase/client'
+import { PasswordRequirements } from '@/components/auth/password-requirements'
+import { passwordProblem } from '@/lib/auth/messages'
 
-export function ResetPasswordForm({ hasSession }: { hasSession: boolean }) {
-  const router = useRouter()
+const PASSWORD_REQUIREMENTS_ID = 'reset-password-requirements'
+
+export function ResetPasswordForm({ token }: { token: string | null }) {
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [errors, setErrors] = useState<{ password?: string; confirmPassword?: string }>({})
@@ -19,11 +19,11 @@ export function ResetPasswordForm({ hasSession }: { hasSession: boolean }) {
   const [pending, setPending] = useState(false)
   const [done, setDone] = useState(false)
 
-  if (!hasSession) {
+  if (!token) {
     return (
       <div className="flex flex-col gap-4">
         <FormMessage tone="info">
-          This reset link is invalid or has expired. Request a new one and try again.
+          This reset link is invalid or incomplete. Request a new one and try again.
         </FormMessage>
         <Link
           href="/auth/forgot-password"
@@ -41,17 +41,15 @@ export function ResetPasswordForm({ hasSession }: { hasSession: boolean }) {
   if (done) {
     return (
       <div className="flex flex-col gap-4">
-        <FormMessage tone="success">Your password has been updated. You can log in with it now.</FormMessage>
-        <Button
-          type="button"
-          onClick={() => {
-            router.replace('/home')
-            router.refresh()
-          }}
-          className="h-12 w-full rounded-2xl text-[15px] font-bold"
+        <FormMessage tone="success">
+          Your password has been updated. Log in with your new password to continue.
+        </FormMessage>
+        <Link
+          href="/auth/login?reset=success"
+          className="flex h-12 items-center justify-center rounded-2xl bg-primary text-[15px] font-bold text-primary-foreground transition-colors hover:bg-primary-strong"
         >
-          Go to dashboard
-        </Button>
+          Go to log in
+        </Link>
       </div>
     )
   }
@@ -61,47 +59,74 @@ export function ResetPasswordForm({ hasSession }: { hasSession: boolean }) {
     if (pending) return
 
     const nextErrors: { password?: string; confirmPassword?: string } = {}
-    const problem = passwordProblem(password)
-    if (problem) nextErrors.password = problem
-    if (confirmPassword !== password) nextErrors.confirmPassword = 'Passwords do not match.'
+    if (!password) {
+      nextErrors.password = 'Password is required.'
+    } else {
+      const problem = passwordProblem(password)
+      if (problem) nextErrors.password = problem
+    }
+    if (!confirmPassword) nextErrors.confirmPassword = 'Please confirm your password.'
+    else if (confirmPassword !== password) nextErrors.confirmPassword = 'Passwords do not match.'
+
     setErrors(nextErrors)
     setFormError(null)
     if (Object.keys(nextErrors).length > 0) return
 
     setPending(true)
-    const supabase = createClient()
-    const { error } = await supabase.auth.updateUser({ password })
+    try {
+      const response = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, password }),
+      })
 
-    if (error) {
-      setFormError(describeAuthError(error, 'signup'))
+      const payload = (await response.json().catch(() => null)) as
+        | { ok?: boolean; error?: string; message?: string }
+        | null
+
+      if (!response.ok || !payload?.ok) {
+        if (payload?.error === 'invalid_token') {
+          setFormError('This reset link is invalid or has expired. Request a new one and try again.')
+        } else if (payload?.error === 'weak_password' && payload.message) {
+          setFormError(payload.message)
+        } else {
+          setFormError('Something went wrong while updating your password. Please try again.')
+        }
+        setPending(false)
+        return
+      }
+
       setPending(false)
-      return
+      setDone(true)
+    } catch {
+      setFormError('Could not update your password right now. Check your connection and try again.')
+      setPending(false)
     }
-
-    setPending(false)
-    setDone(true)
   }
+
+  const passwordError = errors.password
+  const passwordDescribedBy = [passwordError ? 'reset-password-error' : null, PASSWORD_REQUIREMENTS_ID]
+    .filter(Boolean)
+    .join(' ')
+  const linkExpired = Boolean(formError?.includes('invalid or has expired'))
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
       {formError ? <FormMessage tone="error">{formError}</FormMessage> : null}
 
-      <Field
-        id="reset-password"
-        label="New password"
-        error={errors.password}
-        hint={errors.password ? undefined : 'At least 8 characters with uppercase, lowercase and a number.'}
-      >
+      <Field id="reset-password" label="New password" error={passwordError}>
         <PasswordInput
           id="reset-password"
           autoComplete="new-password"
-          placeholder="New password"
+          placeholder="Create a new password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          aria-invalid={Boolean(errors.password)}
-          aria-describedby={errors.password ? 'reset-password-error' : 'reset-password-hint'}
+          aria-invalid={Boolean(passwordError)}
+          aria-describedby={passwordDescribedBy}
         />
       </Field>
+
+      <PasswordRequirements password={password} id={PASSWORD_REQUIREMENTS_ID} />
 
       <Field id="reset-confirm-password" label="Confirm new password" error={errors.confirmPassword}>
         <PasswordInput
@@ -125,6 +150,12 @@ export function ResetPasswordForm({ hasSession }: { hasSession: boolean }) {
           'Update password'
         )}
       </Button>
+
+      {linkExpired ? (
+        <Link href="/auth/forgot-password" className="text-center text-sm font-bold text-primary hover:underline">
+          Request a new reset link
+        </Link>
+      ) : null}
     </form>
   )
 }

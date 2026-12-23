@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { AuthShell } from '@/components/auth/auth-shell'
+import { ResendVerificationForm } from '@/components/auth/resend-verification-form'
 import { FormMessage } from '@/components/ui/field'
 
 export const metadata: Metadata = {
@@ -8,7 +9,45 @@ export const metadata: Metadata = {
   description: 'The confirmation or reset link could not be used.',
 }
 
-export default function AuthErrorPage() {
+export default async function AuthErrorPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ reason?: string | string[] }>
+}) {
+  const { reason } = await searchParams
+  const isVerification = reason === 'verification'
+
+  if (isVerification) {
+    return (
+      <AuthShell
+        title="That confirmation link didn't work"
+        subtitle="Confirmation links expire after 24 hours and can only be used once."
+        footer={
+          <>
+            Already confirmed?{' '}
+            <Link href="/auth/login" className="font-bold text-primary hover:underline">
+              Log in
+            </Link>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-5">
+          <FormMessage tone="info">
+            The link may have expired or already been used. Enter your email below and we&apos;ll send a fresh
+            confirmation link.
+          </FormMessage>
+          <ResendVerificationForm />
+          <Link
+            href="/auth/sign-up"
+            className="text-center text-sm font-bold text-primary hover:underline"
+          >
+            Back to sign up
+          </Link>
+        </div>
+      </AuthShell>
+    )
+  }
+
   return (
     <AuthShell
       title="That link didn't work"

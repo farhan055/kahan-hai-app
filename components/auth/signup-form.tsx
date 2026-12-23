@@ -10,11 +10,8 @@ import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/ui/password-input'
 import { AuthDivider, GoogleButton } from '@/components/auth/google-button'
 import { PasswordRequirements } from '@/components/auth/password-requirements'
-import { clearGuestMode } from '@/lib/auth/guest'
-import { describeAuthError, isValidEmail, passwordProblem } from '@/lib/auth/messages'
-import { authCallbackUrl } from '@/lib/auth/redirect-url'
+import { isValidEmail, passwordProblem } from '@/lib/auth/messages'
 import { LIMITS } from '@/lib/defaults'
-import { createClient } from '@/lib/supabase/client'
 
 type FieldErrors = {
   firstName?: string
@@ -51,7 +48,6 @@ export function SignupForm() {
   const [touched, setTouched] = useState<Partial<Record<FieldName, boolean>>>({})
   const [submitted, setSubmitted] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
 
   function validate(): FieldErrors {
@@ -103,7 +99,6 @@ export function SignupForm() {
 
     setSubmitted(true)
     setFormError(null)
-    setSuccess(null)
 
     const nextErrors = validate()
     const firstInvalid = FIELD_ORDER.find((name) => nextErrors[name])
@@ -115,34 +110,40 @@ export function SignupForm() {
 
     setPending(true)
     try {
-      const supabase = createClient()
-      const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          data: { first_name: firstName.trim(), last_name: lastName.trim() },
-          emailRedirectTo: authCallbackUrl(),
-        },
+      const response = await fetch('/api/auth/sign-up', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          email: email.trim().toLowerCase(),
+          password,
+        }),
       })
 
-      if (error) {
-        setFormError(describeAuthError(error, 'signup'))
+      const payload = (await response.json().catch(() => null)) as
+        | { ok?: boolean; error?: string; message?: string; emailSent?: boolean }
+        | null
+
+      if (!response.ok || !payload?.ok) {
+        if (response.status === 409 || payload?.error === 'email_exists') {
+          setFormError('An account with this email already exists. Log in instead.')
+        } else if (response.status === 429 || payload?.error === 'rate_limited') {
+          setFormError('Too many attempts right now. Please wait a moment and try again.')
+        } else if (payload?.error === 'weak_password' && payload.message) {
+          setFormError(payload.message)
+        } else if (payload?.error === 'invalid_email') {
+          setFormError('Enter a valid email address, like you@example.com.')
+        } else {
+          setFormError('Something went wrong while creating your account. Please try again.')
+        }
         setPending(false)
         return
       }
 
-      if (data.session) {
-        clearGuestMode()
-        void fetch('/api/email/welcome', { method: 'POST' }).catch(() => {})
-        setSuccess('Account created. Opening your dashboard…')
-        window.setTimeout(() => {
-          router.replace('/home')
-          router.refresh()
-        }, 700)
-        return
-      }
-
-      router.replace('/auth/sign-up-success')
+      const query = new URLSearchParams({ email: email.trim().toLowerCase() })
+      if (payload.emailSent === false) query.set('sent', '0')
+      router.replace(`/auth/sign-up-success?${query.toString()}`)
     } catch {
       setFormError('Something went wrong while creating your account. Please try again.')
       setPending(false)
@@ -160,7 +161,6 @@ export function SignupForm() {
       <AuthDivider />
 
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-        {success ? <FormMessage tone="success">{success}</FormMessage> : null}
         {formError ? <FormMessage tone="error">{formError}</FormMessage> : null}
 
         <p className="text-xs leading-relaxed text-muted-foreground">
@@ -326,7 +326,7 @@ export function SignupForm() {
 
         <Button
           type="submit"
-          disabled={pending || Boolean(success)}
+          disabled={pending}
           className="mt-1 h-12 w-full rounded-2xl text-[15px] font-bold"
         >
           {pending ? (

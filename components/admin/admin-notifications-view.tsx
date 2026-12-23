@@ -84,6 +84,8 @@ const PREVIEW_OPTIONS = [
   { value: 'announcement', label: 'Product announcement' },
   { value: 'support_acknowledgement', label: 'Support auto-acknowledgement' },
   { value: 'support_notification', label: 'Support inbox notification' },
+  { value: 'email_verification', label: 'Sign-up confirmation link' },
+  { value: 'password_reset', label: 'Password reset link' },
   { value: 'test', label: 'SMTP test email' },
 ]
 
@@ -94,6 +96,8 @@ const KIND_LABELS: Record<string, string> = {
   announcement: 'Announcement',
   support_notification: 'Support alert',
   support_acknowledgement: 'Support auto-ack',
+  email_verification: 'Email confirmation',
+  password_reset: 'Password reset',
   test: 'Test email',
 }
 

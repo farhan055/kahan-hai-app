@@ -6,9 +6,7 @@ import { Loader2, MailCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Field, FormMessage } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { describeAuthError, isValidEmail } from '@/lib/auth/messages'
-import { authCallbackUrl } from '@/lib/auth/redirect-url'
-import { createClient } from '@/lib/supabase/client'
+import { isValidEmail } from '@/lib/auth/messages'
 
 export function ForgotPasswordForm() {
   const [email, setEmail] = useState('')
@@ -31,21 +29,39 @@ export function ForgotPasswordForm() {
     setFormError(null)
     setPending(true)
 
-    const supabase = createClient()
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: authCallbackUrl('/auth/reset-password'),
-    })
+    try {
+      const response = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim() }),
+      })
 
-    setPending(false)
+      if (response.status === 429) {
+        setFormError('Too many attempts right now. Please wait a moment and try again.')
+        setPending(false)
+        return
+      }
 
-    // Rate-limit errors are shown; everything else gets the neutral confirmation
-    // so the form never reveals whether an account exists.
-    if (error && (error.status === 429 || error.message.toLowerCase().includes('rate limit'))) {
-      setFormError(describeAuthError(error, 'reset'))
-      return
+      if (response.status === 400) {
+        setFieldError('Enter a valid email address.')
+        setPending(false)
+        return
+      }
+
+      if (!response.ok) {
+        setFormError('Could not send the reset email right now. Please try again.')
+        setPending(false)
+        return
+      }
+
+      // Every other response is a neutral confirmation so the form never reveals
+      // whether an account exists for this email.
+      setSent(true)
+      setPending(false)
+    } catch {
+      setFormError('Could not send the reset email right now. Check your connection and try again.')
+      setPending(false)
     }
-
-    setSent(true)
   }
 
   if (sent) {
@@ -57,7 +73,7 @@ export function ForgotPasswordForm() {
           </span>
           <p className="text-sm leading-relaxed text-foreground/85">
             If an account exists for <span className="font-bold text-foreground">{email.trim()}</span>, we&apos;ve sent
-            a password reset link. Check your inbox and spam folder.
+            a password reset link from our support inbox. It expires in 30 minutes. Check your inbox and spam folder.
           </p>
         </div>
         <Button
