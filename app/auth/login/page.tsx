@@ -4,6 +4,8 @@ import { redirect } from 'next/navigation'
 import { AuthShell } from '@/components/auth/auth-shell'
 import { LoginForm } from '@/components/auth/login-form'
 import { FormMessage } from '@/components/ui/field'
+import { isGoogleAuthEnabled } from '@/lib/auth/providers'
+import { safeNextPath } from '@/lib/auth/redirect-url'
 import { createClient } from '@/lib/supabase/server'
 
 export const metadata: Metadata = {
@@ -14,16 +16,19 @@ export const metadata: Metadata = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ verified?: string | string[]; reset?: string | string[] }>
+  searchParams: Promise<{ verified?: string | string[]; reset?: string | string[]; next?: string | string[] }>
 }) {
+  const params = await searchParams
+  const nextPath = safeNextPath(typeof params.next === 'string' ? params.next : null)
+
   const supabase = await createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
 
-  if (user) redirect('/home')
+  if (user) redirect(nextPath ?? '/home')
 
-  const params = await searchParams
+  const googleEnabled = await isGoogleAuthEnabled()
   const notice =
     params.verified === 'success'
       ? 'Your email is confirmed and your account is active. Log in to get started.'
@@ -49,7 +54,7 @@ export default async function LoginPage({
           <FormMessage tone="success">{notice}</FormMessage>
         </div>
       ) : null}
-      <LoginForm />
+      <LoginForm googleEnabled={googleEnabled} nextPath={nextPath ?? undefined} />
     </AuthShell>
   )
 }

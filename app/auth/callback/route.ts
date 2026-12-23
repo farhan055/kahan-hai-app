@@ -1,4 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { GUEST_COOKIE } from '@/lib/auth/guest'
+import { ensureProfileNames } from '@/lib/auth/oauth'
+import { AUTH_NEXT_COOKIE, safeNextPath } from '@/lib/auth/redirect-url'
 import { sendWelcomeOnce } from '@/lib/email/send'
 import { createClient } from '@/lib/supabase/server'
 
@@ -13,39 +16,79 @@ function isRecoverySession(accessToken?: string) {
   }
 }
 
+function clearGuestCookie(response: NextResponse) {
+  const cookieOptions = {
+    maxAge: 0,
+    path: '/',
+    sameSite: 'lax' as const,
+    secure: process.env.NODE_ENV === 'production',
+  }
+  response.cookies.set(GUEST_COOKIE, '', cookieOptions)
+  response.cookies.set(AUTH_NEXT_COOKIE, '', cookieOptions)
+  return response
+}
+
+function nextPathFromRequest(request: NextRequest) {
+  const saved = request.cookies.get(AUTH_NEXT_COOKIE)?.value
+  if (saved) {
+    try {
+      const safeSaved = safeNextPath(decodeURIComponent(saved))
+      if (safeSaved) return safeSaved
+    } catch {
+      // Ignore malformed cookies and fall back to the query parameter.
+    }
+  }
+  return safeNextPath(request.nextUrl.searchParams.get('next')) ?? '/home'
+}
+
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl
   const code = searchParams.get('code')
   const type = searchParams.get('type')
-  const nextParam = searchParams.get('next')
-  const next = nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : '/home'
+  const oauthError = searchParams.get('error')
+  const errorCode = searchParams.get('error_code')
+  const next = nextPathFromRequest(request)
 
-  if (code) {
-    const supabase = await createClient()
-    const { data, error } = await supabase.auth.exchangeCodeForSession(code)
+  if (oauthError || errorCode) {
+    if (type) return NextResponse.redirect(`${origin}/auth/error`)
+    const reason = oauthError === 'access_denied' ? 'google_denied' : 'google'
+    return NextResponse.redirect(`${origin}/auth/error?reason=${reason}`)
+  }
 
-    if (!error) {
-      if (type === 'recovery' || isRecoverySession(data.session?.access_token)) {
-        return NextResponse.redirect(`${origin}/auth/reset-password`)
+  if (!code) {
+    return NextResponse.redirect(`${origin}/auth/error${type ? '' : '?reason=google'}`)
+  }
+
+  const supabase = await createClient()
+  const { data, error } = await supabase.auth.exchangeCodeForSession(code)
+
+  if (error) {
+    console.error('[v0] Auth code exchange failed', error.message)
+    if (type) return NextResponse.redirect(`${origin}/auth/error`)
+    const message = `${error.code ?? ''} ${error.message ?? ''}`.toLowerCase()
+    const reason = message.includes('already') || message.includes('exists') ? 'google_exists' : 'google'
+    return NextResponse.redirect(`${origin}/auth/error?reason=${reason}`)
+  }
+
+  if (type === 'recovery' || isRecoverySession(data.session?.access_token)) {
+    return NextResponse.redirect(`${origin}/auth/reset-password`)
+  }
+
+  const user = data.session?.user
+  let firstName = ''
+
+  if (user) {
+    const names = await ensureProfileNames(user)
+    firstName = names.firstName
+
+    if (user.email) {
+      try {
+        await sendWelcomeOnce({ userId: user.id, email: user.email, firstName })
+      } catch (welcomeError) {
+        console.error('[v0] Welcome email failed after confirmation', welcomeError)
       }
-
-      const user = data.session?.user
-      if (user?.email) {
-        try {
-          const metadata = (user.user_metadata ?? {}) as { first_name?: unknown }
-          await sendWelcomeOnce({
-            userId: user.id,
-            email: user.email,
-            firstName: typeof metadata.first_name === 'string' ? metadata.first_name : '',
-          })
-        } catch (welcomeError) {
-          console.error('[v0] Welcome email failed after confirmation', welcomeError)
-        }
-      }
-
-      return NextResponse.redirect(`${origin}${next}`)
     }
   }
 
-  return NextResponse.redirect(`${origin}/auth/error`)
+  return clearGuestCookie(NextResponse.redirect(`${origin}${next}`))
 }

@@ -16,7 +16,12 @@ import { createClient } from '@/lib/supabase/client'
 type LoginField = 'email' | 'password'
 type LoginErrors = Partial<Record<LoginField, string>>
 
-export function LoginForm() {
+type LoginFormProps = {
+  googleEnabled: boolean
+  nextPath?: string
+}
+
+export function LoginForm({ googleEnabled, nextPath }: LoginFormProps) {
   const router = useRouter()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -72,7 +77,7 @@ export function LoginForm() {
       clearGuestMode()
       // Sends the welcome email once per account; the endpoint ignores repeat calls.
       void fetch('/api/email/welcome', { method: 'POST' }).catch(() => {})
-      router.replace('/home')
+      router.replace(nextPath ?? '/home')
       router.refresh()
     } catch {
       setFormError('Could not log you in right now. Check your connection and try again.')
@@ -88,7 +93,7 @@ export function LoginForm() {
 
   return (
     <div className="flex flex-col gap-5">
-      <GoogleButton />
+      <GoogleButton enabled={googleEnabled} nextPath={nextPath} />
       <AuthDivider />
 
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">

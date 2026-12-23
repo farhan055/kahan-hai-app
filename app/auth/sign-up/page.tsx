@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { AuthShell } from '@/components/auth/auth-shell'
 import { SignupForm } from '@/components/auth/signup-form'
+import { isGoogleAuthEnabled } from '@/lib/auth/providers'
 import { createClient } from '@/lib/supabase/server'
 
 export const metadata: Metadata = {
@@ -18,6 +19,8 @@ export default async function SignUpPage() {
 
   if (user) redirect('/home')
 
+  const googleEnabled = await isGoogleAuthEnabled()
+
   return (
     <AuthShell
       title="Create your account"
@@ -31,7 +34,7 @@ export default async function SignUpPage() {
         </>
       }
     >
-      <SignupForm />
+      <SignupForm googleEnabled={googleEnabled} />
     </AuthShell>
   )
 }
