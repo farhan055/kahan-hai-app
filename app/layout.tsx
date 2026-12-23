@@ -2,7 +2,7 @@ import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Inter } from 'next/font/google'
 import { ServiceWorkerRegister } from '@/components/pwa/service-worker-register'
-import { SITE_ORIGIN, SOCIAL_IMAGE } from '@/lib/seo'
+import { HOME_DESCRIPTION, HOME_TITLE, SITE_ORIGIN, SOCIAL_IMAGE } from '@/lib/seo'
 import './globals.css'
 
 const inter = Inter({
@@ -11,17 +11,15 @@ const inter = Inter({
   display: 'swap',
 })
 
-const DESCRIPTION =
-  'Kahan Hai? remembers where every household item is kept. Save a photo, room and exact location for your cheezein, then find them in seconds — even offline.'
+const googleSiteVerification = process.env.GOOGLE_SITE_VERIFICATION?.trim()
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_ORIGIN),
-  alternates: { canonical: '/' },
   title: {
-    default: 'Kahan Hai? — Dhoondhna choro, KAHAN HAI SE POUCHO!',
+    default: HOME_TITLE,
     template: '%s · Kahan Hai?',
   },
-  description: DESCRIPTION,
+  description: HOME_DESCRIPTION,
   applicationName: 'Kahan Hai?',
   generator: 'v0.app',
   manifest: '/manifest.webmanifest',
@@ -38,9 +36,10 @@ export const metadata: Metadata = {
     statusBarStyle: 'default',
   },
   formatDetection: { telephone: false },
+  verification: googleSiteVerification ? { google: googleSiteVerification } : undefined,
   openGraph: {
-    title: 'Kahan Hai? — Dhoondhna choro, Kahan Hai se poucho!',
-    description: DESCRIPTION,
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
     url: SITE_ORIGIN,
     siteName: 'Kahan Hai?',
     type: 'website',
@@ -48,8 +47,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Kahan Hai? — Dhoondhna choro, Kahan Hai se poucho!',
-    description: DESCRIPTION,
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
     images: [{ url: SOCIAL_IMAGE, alt: 'Kahan Hai? — household item finder' }],
   },
 }

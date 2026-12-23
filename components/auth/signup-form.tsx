@@ -157,8 +157,12 @@ export function SignupForm({ googleEnabled }: { googleEnabled: boolean }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <GoogleButton enabled={googleEnabled} context="signup" />
-      <AuthDivider />
+      {googleEnabled ? (
+        <>
+          <GoogleButton context="signup" />
+          <AuthDivider />
+        </>
+      ) : null}
 
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
         {formError ? <FormMessage tone="error">{formError}</FormMessage> : null}

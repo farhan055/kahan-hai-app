@@ -93,8 +93,12 @@ export function LoginForm({ googleEnabled, nextPath }: LoginFormProps) {
 
   return (
     <div className="flex flex-col gap-5">
-      <GoogleButton enabled={googleEnabled} nextPath={nextPath} />
-      <AuthDivider />
+      {googleEnabled ? (
+        <>
+          <GoogleButton nextPath={nextPath} />
+          <AuthDivider />
+        </>
+      ) : null}
 
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
         {formError ? (

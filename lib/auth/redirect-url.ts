@@ -11,5 +11,9 @@ export function safeNextPath(value: string | null | undefined): string | null {
 }
 
 export function authCallbackUrl() {
-  return process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL || `${window.location.origin}/auth/callback`
+  const devRedirect = process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL
+  // The v0 preview proxy is only needed while running the dev server; production must always
+  // return to its own origin so a leftover preview variable cannot hijack the OAuth callback.
+  if (process.env.NODE_ENV !== 'production' && devRedirect) return devRedirect
+  return `${window.location.origin}/auth/callback`
 }

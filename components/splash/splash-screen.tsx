@@ -44,7 +44,7 @@ export function SplashScreen({ nextHref = '/onboarding' }: { nextHref?: string }
           />
         </div>
 
-        <h1 className="sr-only">Kahan Hai? — Dhoondhna choro, Kahan Hai se poucho!</h1>
+        <h1 className="sr-only">Kahan Hai? — Dhoondhna choro. KAHAN HAI SE POUCHO!</h1>
 
         <p className={styles.tagline}>
           <span className={styles.taglineLine}>Dhoondhna choro,</span>

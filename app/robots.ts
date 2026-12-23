@@ -19,6 +19,7 @@ export default function robots(): MetadataRoute.Robots {
         '/settings',
         '/admin/',
         '/api/',
+        '/offline',
       ],
     },
     sitemap: `${SITE_ORIGIN}/sitemap.xml`,

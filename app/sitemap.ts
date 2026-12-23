@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next'
-import { SITE_ORIGIN } from '@/lib/seo'
+import { canonicalUrl } from '@/lib/seo'
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const lastModified = new Date()
@@ -12,7 +12,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   ]
 
   return pages.map(({ path, changeFrequency, priority }) => ({
-    url: new URL(path, SITE_ORIGIN).toString(),
+    url: canonicalUrl(path),
     lastModified,
     changeFrequency,
     priority,

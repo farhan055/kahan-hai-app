@@ -42,36 +42,13 @@ function describeGoogleStartError(error: { message?: string; status?: number } |
 }
 
 type GoogleButtonProps = {
-  enabled: boolean
   nextPath?: string
   context?: 'login' | 'signup'
 }
 
-export function GoogleButton({ enabled, nextPath, context = 'login' }: GoogleButtonProps) {
+export function GoogleButton({ nextPath, context = 'login' }: GoogleButtonProps) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  if (!enabled) {
-    return (
-      <div className="flex flex-col gap-1.5">
-        <button
-          type="button"
-          disabled
-          aria-describedby="google-coming-soon"
-          className="flex h-12 w-full cursor-not-allowed items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-border bg-card px-3 text-[13.5px] font-bold text-foreground opacity-70 shadow-soft sm:gap-3 sm:px-4 sm:text-[15px]"
-        >
-          <GoogleIcon />
-          <span>Continue with Google</span>
-          <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary sm:px-2 sm:text-[11px]">
-            Coming soon
-          </span>
-        </button>
-        <p id="google-coming-soon" className="text-center text-xs leading-snug text-muted-foreground">
-          Google sign-in is coming soon. Use email and password for now.
-        </p>
-      </div>
-    )
-  }
 
   async function handleGoogle() {
     if (pending) return
