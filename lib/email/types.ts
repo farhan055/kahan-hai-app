@@ -1,12 +1,12 @@
 export type EmailKind =
   | 'welcome'
-  | 'signup_verification'
-  | 'password_recovery'
   | 'privacy_update'
   | 'terms_update'
   | 'announcement'
   | 'support_notification'
   | 'support_acknowledgement'
+  | 'password_reset'
+  | 'email_verification'
   | 'test'
 
 export type TransportName = 'noreply' | 'support'

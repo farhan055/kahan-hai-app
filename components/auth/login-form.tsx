@@ -92,7 +92,19 @@ export function LoginForm() {
       <AuthDivider />
 
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-        {formError ? <FormMessage tone="error">{formError}</FormMessage> : null}
+        {formError ? (
+          <div className="flex flex-col gap-2">
+            <FormMessage tone="error">{formError}</FormMessage>
+            {formError.includes('not confirmed') ? (
+              <Link
+                href={`/auth/sign-up-success?email=${encodeURIComponent(email.trim())}`}
+                className="text-sm font-bold text-primary hover:underline"
+              >
+                Resend confirmation email
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
 
         <Field id="login-email" label="Email address" required error={shownError('email')}>
           <Input

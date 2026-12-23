@@ -14,6 +14,8 @@ const PREVIEWABLE_KINDS: EmailKind[] = [
   'announcement',
   'support_notification',
   'support_acknowledgement',
+  'password_reset',
+  'email_verification',
   'test',
 ]
 

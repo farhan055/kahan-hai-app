@@ -10,9 +10,7 @@ import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/ui/password-input'
 import { AuthDivider, GoogleButton } from '@/components/auth/google-button'
 import { PasswordRequirements } from '@/components/auth/password-requirements'
-import { OtpVerificationForm } from '@/components/auth/otp-verification-form'
-import { clearGuestMode } from '@/lib/auth/guest'
-import { describeAuthError, isValidEmail, passwordProblem } from '@/lib/auth/messages'
+import { isValidEmail, passwordProblem } from '@/lib/auth/messages'
 import { LIMITS } from '@/lib/defaults'
 
 type FieldErrors = {
@@ -51,7 +49,6 @@ export function SignupForm() {
   const [submitted, setSubmitted] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
-  const [codeSent, setCodeSent] = useState(false)
 
   function validate(): FieldErrors {
     const next: FieldErrors = {}
@@ -113,26 +110,42 @@ export function SignupForm() {
 
     setPending(true)
     try {
-      const response = await fetch('/api/auth/otp', {
+      const response = await fetch('/api/auth/sign-up', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          flow: 'signup',
-          email: email.trim(),
           firstName: firstName.trim(),
           lastName: lastName.trim(),
+          email: email.trim().toLowerCase(),
           password,
         }),
       })
-      const result = (await response.json()) as { error?: string }
-      if (!response.ok) {
-        setFormError(result.error || 'Could not send a verification code. Please try again.')
+
+      const payload = (await response.json().catch(() => null)) as
+        | { ok?: boolean; error?: string; message?: string; emailSent?: boolean }
+        | null
+
+      if (!response.ok || !payload?.ok) {
+        if (response.status === 409 || payload?.error === 'email_exists') {
+          setFormError('An account with this email already exists. Log in instead.')
+        } else if (response.status === 429 || payload?.error === 'rate_limited') {
+          setFormError('Too many attempts right now. Please wait a moment and try again.')
+        } else if (payload?.error === 'weak_password' && payload.message) {
+          setFormError(payload.message)
+        } else if (payload?.error === 'invalid_email') {
+          setFormError('Enter a valid email address, like you@example.com.')
+        } else {
+          setFormError('Something went wrong while creating your account. Please try again.')
+        }
+        setPending(false)
         return
       }
-      setCodeSent(true)
+
+      const query = new URLSearchParams({ email: email.trim().toLowerCase() })
+      if (payload.emailSent === false) query.set('sent', '0')
+      router.replace(`/auth/sign-up-success?${query.toString()}`)
     } catch {
       setFormError('Something went wrong while creating your account. Please try again.')
-    } finally {
       setPending(false)
     }
   }
@@ -141,22 +154,6 @@ export function SignupForm() {
   const passwordDescribedBy = [passwordError ? 'signup-password-error' : null, PASSWORD_REQUIREMENTS_ID]
     .filter(Boolean)
     .join(' ')
-
-  if (codeSent) {
-    return (
-      <OtpVerificationForm
-        flow="signup"
-        email={email.trim()}
-        onVerified={() => {
-          clearGuestMode()
-          void fetch('/api/email/welcome', { method: 'POST' }).catch(() => {})
-          router.replace('/home')
-          router.refresh()
-        }}
-        onBack={() => setCodeSent(false)}
-      />
-    )
-  }
 
   return (
     <div className="flex flex-col gap-5">

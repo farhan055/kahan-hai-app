@@ -272,46 +272,6 @@ function textFooter(config: EmailConfig, options: { preferences?: boolean } = {}
   return lines
 }
 
-function renderAuthOtp(kind: 'signup_verification' | 'password_recovery', data: EmailData, config: EmailConfig): RenderedEmail {
-  const firstName = sanitizeHeaderText(data.firstName, 60)
-  const code = asText(data.code).replace(/\D/g, '').slice(0, 8)
-  const isSignup = kind === 'signup_verification'
-  const subject = isSignup ? 'Your Kahan Hai? verification code' : 'Your Kahan Hai? password reset code'
-  const heading = isSignup ? 'Verify your email address' : 'Reset your password'
-  const preheader = isSignup
-    ? 'Enter this one-time code to finish setting up your Kahan Hai? account.'
-    : 'Enter this one-time code to securely reset your Kahan Hai? password.'
-  const purpose = isSignup
-    ? 'Use this code to verify your email address and finish creating your account.'
-    : 'Use this code to verify your password reset request.'
-  const validity = 'This code can only be used once. If you did not request it, you can safely ignore this email.'
-
-  const html = layout({
-    config,
-    senderEmail: config.supportEmail,
-    subject,
-    preheader,
-    eyebrow: isSignup ? 'Email verification' : 'Password recovery',
-    heading,
-    introHtml: `<p style="margin:0 0 14px 0;">${firstName ? `Hi ${escapeHtml(firstName)},` : 'Hello,'}</p><p style="margin:0 0 14px 0;">${escapeHtml(purpose)}</p>`,
-    bodyHtml: `${callout(`<span style="display:block;margin-bottom:8px;font-size:11px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:${COLOR.muted};">Your 6-digit code</span><strong style="display:block;font-family:monospace;font-size:32px;line-height:1.3;letter-spacing:0.28em;color:${COLOR.ink};">${escapeHtml(code)}</strong>`)}<p style="margin:0 0 10px 0;font-size:13px;color:${COLOR.muted};">${escapeHtml(validity)}</p>`,
-    prefsNote: 'This is a security email related to your Kahan Hai? account.',
-  })
-
-  const text = [
-    firstName ? `Hi ${firstName},` : 'Hello,',
-    '',
-    purpose,
-    '',
-    `Your 6-digit code: ${code}`,
-    '',
-    validity,
-    ...textFooter(config),
-  ].join('\n')
-
-  return { subject, html, text }
-}
-
 function renderWelcome(data: EmailData, config: EmailConfig): RenderedEmail {
   const firstName = sanitizeHeaderText(data.firstName, 60)
   const name = firstName || 'there'
@@ -640,6 +600,98 @@ function renderTest(data: EmailData, config: EmailConfig): RenderedEmail {
   return { subject, html, text }
 }
 
+function renderAuthLinkExpiry(expiresInMinutes: unknown, fallbackMinutes: number): string {
+  const minutes = typeof expiresInMinutes === 'number' && expiresInMinutes > 0 ? expiresInMinutes : fallbackMinutes
+  if (minutes >= 120 && minutes % 60 === 0) {
+    const hours = minutes / 60
+    return `${hours} ${hours === 1 ? 'hour' : 'hours'}`
+  }
+  return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`
+}
+
+function renderPasswordReset(data: EmailData, config: EmailConfig): RenderedEmail {
+  const firstName = sanitizeHeaderText(data.firstName, 60)
+  const name = firstName || 'there'
+  const expiresLabel = renderAuthLinkExpiry(data.expiresInMinutes, 30)
+  const actionUrl = safeHref(data.actionUrl, config.appUrl, '/auth/forgot-password')
+  const subject = 'Reset your Kahan Hai? password'
+  const preheader = `Use this single-use link within ${expiresLabel} to choose a new password.`
+
+  const bodyHtml = `
+    <p style="margin:0 0 14px 0;">We received a request to reset the password for your Kahan Hai? account. Tap the button below to choose a new one.</p>
+    ${detailRows([
+      { label: 'Expires', valueHtml: escapeHtml(`${expiresLabel} from now`) },
+      { label: 'Single use', valueHtml: 'The link stops working after it is used once.' },
+    ])}
+    ${callout(`<strong style="color:${COLOR.ink};">Didn&apos;t request this?</strong> You can safely ignore this email — your password will stay the same. If these keep arriving, write to ${escapeHtml(config.supportEmail)}.`)}`
+
+  const html = layout({
+    config,
+    senderEmail: config.supportEmail,
+    subject,
+    preheader,
+    eyebrow: 'Password reset',
+    heading: 'Choose a new password',
+    introHtml: `<p style="margin:0 0 14px 0;">Hi ${escapeHtml(name)},</p>`,
+    bodyHtml,
+    cta: { href: actionUrl, label: 'Reset my password' },
+  })
+
+  const text = [
+    'Reset your password',
+    '',
+    `Hi ${name},`,
+    '',
+    `We received a request to reset the password for your Kahan Hai? account. Open this link within ${expiresLabel} to choose a new one:`,
+    actionUrl,
+    '',
+    "The link stops working after it is used once. If you didn't request this, you can safely ignore this email and your password will stay the same.",
+    ...textFooter(config),
+  ].join('\n')
+
+  return { subject, html, text }
+}
+
+function renderEmailVerification(data: EmailData, config: EmailConfig): RenderedEmail {
+  const firstName = sanitizeHeaderText(data.firstName, 60)
+  const name = firstName || 'there'
+  const expiresLabel = renderAuthLinkExpiry(data.expiresInMinutes, 24 * 60)
+  const actionUrl = safeHref(data.actionUrl, config.appUrl, '/auth/sign-up')
+  const subject = 'Confirm your email to finish your Kahan Hai? sign-up'
+  const preheader = `One quick step to activate your account. This link expires in ${expiresLabel}.`
+
+  const bodyHtml = `
+    <p style="margin:0 0 14px 0;">Thanks for signing up for Kahan Hai?. Confirm this email address to activate your account and start saving where all your cheezein are kept.</p>
+    ${detailRows([{ label: 'Expires', valueHtml: escapeHtml(`${expiresLabel} after this email was sent`) }])}
+    ${callout(`<strong style="color:${COLOR.ink};">This link can only be used once.</strong> If it expires, you can request a fresh confirmation email from the sign-up page. Didn&apos;t create an account? You can safely ignore this email — nothing will be activated.`)}`
+
+  const html = layout({
+    config,
+    senderEmail: config.supportEmail,
+    subject,
+    preheader,
+    eyebrow: 'Confirm your email',
+    heading: firstName ? `Welcome, ${firstName} — one last step` : 'Welcome — one last step',
+    introHtml: `<p style="margin:0 0 14px 0;">Hi ${escapeHtml(name)},</p>`,
+    bodyHtml,
+    cta: { href: actionUrl, label: 'Confirm my email' },
+  })
+
+  const text = [
+    'Confirm your email',
+    '',
+    `Hi ${name},`,
+    '',
+    'Thanks for signing up for Kahan Hai?. Open this link to confirm your email address and activate your account:',
+    actionUrl,
+    '',
+    `This link expires in ${expiresLabel} and can only be used once. If you didn't create an account, you can safely ignore this email.`,
+    ...textFooter(config),
+  ].join('\n')
+
+  return { subject, html, text }
+}
+
 function renderFallback(data: EmailData, config: EmailConfig): RenderedEmail {
   const subject = sanitizeHeaderText(data.subject, 140) || 'A notification from Kahan Hai?'
   const summary = asText(data.summary).trim() || 'You have a new notification from Kahan Hai?.'
@@ -660,9 +712,6 @@ export function renderEmail(kind: EmailKind, data: EmailData, config: EmailConfi
   switch (kind) {
     case 'welcome':
       return renderWelcome(data, config)
-    case 'signup_verification':
-    case 'password_recovery':
-      return renderAuthOtp(kind, data, config)
     case 'privacy_update':
       return renderLegalUpdate('privacy_update', data, config)
     case 'terms_update':
@@ -673,6 +722,10 @@ export function renderEmail(kind: EmailKind, data: EmailData, config: EmailConfi
       return renderSupportNotification(data, config)
     case 'support_acknowledgement':
       return renderSupportAcknowledgement(data, config)
+    case 'password_reset':
+      return renderPasswordReset(data, config)
+    case 'email_verification':
+      return renderEmailVerification(data, config)
     case 'test':
       return renderTest(data, config)
     default:
@@ -681,7 +734,8 @@ export function renderEmail(kind: EmailKind, data: EmailData, config: EmailConfi
 }
 
 export function getTransportForKind(kind: EmailKind, data: EmailData): TransportName {
-  if (kind === 'support_notification' || kind === 'signup_verification' || kind === 'password_recovery') return 'support'
+  if (kind === 'support_notification') return 'support'
+  if (kind === 'password_reset' || kind === 'email_verification') return 'support'
   if (kind === 'test') return data.transport === 'support' ? 'support' : 'noreply'
   return 'noreply'
 }
@@ -691,10 +745,6 @@ export function buildPreviewData(kind: EmailKind): EmailData {
   switch (kind) {
     case 'welcome':
       return { firstName: 'Ali' }
-    case 'signup_verification':
-      return { firstName: 'Ali', code: '482951' }
-    case 'password_recovery':
-      return { firstName: 'Ali', code: '482951' }
     case 'privacy_update':
       return {
         firstName: 'Ali',
@@ -748,6 +798,18 @@ export function buildPreviewData(kind: EmailKind): EmailData {
         category: 'account',
         message:
           'Assalam-o-Alaikum,\n\nI added about 40 items on my old phone. Today I logged in on a new phone and the dashboard is empty.\n\nCan you help me get them back?',
+      }
+    case 'password_reset':
+      return {
+        firstName: 'Ali',
+        actionUrl: '/auth/reset-password?token=preview-token',
+        expiresInMinutes: 30,
+      }
+    case 'email_verification':
+      return {
+        firstName: 'Ali',
+        actionUrl: '/auth/verify-email?token=preview-token',
+        expiresInMinutes: 24 * 60,
       }
     case 'test':
       return {

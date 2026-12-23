@@ -212,6 +212,15 @@ export async function retryEmailLog(id: string): Promise<RetryResult> {
   const row = existing as EmailLogRow
   if (row.status === 'sent') return { status: 'already_sent' }
 
+  // Auth links are built in memory with a single-use token that is never stored,
+  // so a blind resend would reach the recipient without a working link.
+  if (row.kind === 'password_reset' || row.kind === 'email_verification') {
+    return {
+      status: 'failed',
+      error: 'This email carried a single-use security link and cannot be resent. Ask the user to request a new one.',
+    }
+  }
+
   const reset = await admin
     .from('email_logs')
     .update({ status: 'pending', last_error: null, updated_at: new Date().toISOString() })
@@ -463,6 +472,122 @@ export async function sendSupportEmails(ticket: SupportTicketEmail): Promise<Sup
     acknowledgementSent: acknowledgement.status === 'sent',
     acknowledgementError: acknowledgement.status === 'sent' ? undefined : acknowledgement.error,
   }
+}
+
+export type AuthLinkEmailResult = { ok: true } | { ok: false; error: string }
+
+type AuthLinkKind = 'password_reset' | 'email_verification'
+
+type AuthLinkEmailInput = {
+  kind: AuthLinkKind
+  userId: string
+  email: string
+  firstName: string
+  actionUrl: string
+  expiresInMinutes: number
+  requestIpHash: string | null
+}
+
+// Auth links carry their single-use token in the URL, so the rendered message is built in
+// memory and the token is deliberately left out of email_logs metadata (which admins can read).
+async function sendAuthLinkEmail(input: AuthLinkEmailInput): Promise<AuthLinkEmailResult> {
+  const config = getEmailConfig()
+  const admin = createAdminClient()
+  const firstName = input.firstName.trim().slice(0, 60)
+  const rendered = renderEmail(
+    input.kind,
+    { firstName, actionUrl: input.actionUrl, expiresInMinutes: input.expiresInMinutes },
+    config,
+  )
+
+  const { data, error: insertError } = await admin
+    .from('email_logs')
+    .insert({
+      dedupe_key: `${input.kind}:${input.userId}:${randomUUID()}`,
+      user_id: input.userId,
+      kind: input.kind,
+      transport: 'support',
+      to_email: input.email,
+      reply_to: config.supportEmail,
+      subject: rendered.subject,
+      status: 'pending',
+      metadata: {
+        firstName,
+        expiresInMinutes: input.expiresInMinutes,
+        requestIpHash: input.requestIpHash,
+      },
+    })
+    .select('id')
+    .single()
+
+  if (insertError || !data) {
+    console.error('[v0] Failed to queue auth email', input.kind, insertError?.message)
+    return { ok: false, error: 'Could not queue the email.' }
+  }
+
+  const result = await sendEmail({
+    transport: 'support',
+    to: input.email,
+    replyTo: config.supportEmail,
+    subject: rendered.subject,
+    html: rendered.html,
+    text: rendered.text,
+  })
+
+  const now = new Date().toISOString()
+  const { error: updateError } = await admin
+    .from('email_logs')
+    .update({
+      status: result.ok ? 'sent' : 'failed',
+      attempts: 1,
+      last_error: result.ok ? null : result.error,
+      provider_message_id: result.ok ? result.messageId || null : null,
+      sent_at: result.ok ? now : null,
+      updated_at: now,
+    })
+    .eq('id', data.id)
+
+  if (updateError) console.error('[v0] Failed to update auth email log', input.kind, updateError.message)
+
+  return result.ok ? { ok: true } : { ok: false, error: result.error ?? 'The email could not be sent.' }
+}
+
+export function sendPasswordResetLink(input: {
+  userId: string
+  email: string
+  firstName: string
+  resetUrl: string
+  expiresInMinutes: number
+  requestIpHash: string | null
+}): Promise<AuthLinkEmailResult> {
+  return sendAuthLinkEmail({
+    kind: 'password_reset',
+    userId: input.userId,
+    email: input.email,
+    firstName: input.firstName,
+    actionUrl: input.resetUrl,
+    expiresInMinutes: input.expiresInMinutes,
+    requestIpHash: input.requestIpHash,
+  })
+}
+
+export function sendEmailVerificationLink(input: {
+  userId: string
+  email: string
+  firstName: string
+  verifyUrl: string
+  expiresInMinutes: number
+  requestIpHash: string | null
+}): Promise<AuthLinkEmailResult> {
+  return sendAuthLinkEmail({
+    kind: 'email_verification',
+    userId: input.userId,
+    email: input.email,
+    firstName: input.firstName,
+    actionUrl: input.verifyUrl,
+    expiresInMinutes: input.expiresInMinutes,
+    requestIpHash: input.requestIpHash,
+  })
 }
 
 const REFERENCE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
