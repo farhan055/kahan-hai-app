@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import { publicPageMetadata } from '@/lib/seo'
 import {
   Baby,
   BookOpen,
@@ -15,11 +15,11 @@ import {
 } from 'lucide-react'
 import { LegalPage, type LegalSection } from '@/components/legal/legal-page'
 
-export const metadata: Metadata = {
-  title: 'Privacy Policy',
-  description:
-    'How Kahan Hai? handles guest data stored on your device and registered-user information stored through Supabase.',
-}
+export const metadata = publicPageMetadata(
+  'Privacy Policy',
+  'How Kahan Hai? handles guest data stored on your device and registered-user information stored through Supabase.',
+  '/privacy-policy',
+)
 
 const UPDATED = '22 December 2026'
 

@@ -1,4 +1,3 @@
-import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Clock, LifeBuoy, Mail, ShieldCheck } from 'lucide-react'
 import { BrandLockup } from '@/components/brand/brand-lockup'
@@ -8,12 +7,13 @@ import { buttonVariants } from '@/components/ui/button'
 import { getSupportEmail } from '@/lib/email/config'
 import { createClient } from '@/lib/supabase/server'
 import { cn } from '@/lib/utils'
+import { publicPageMetadata } from '@/lib/seo'
 
-export const metadata: Metadata = {
-  title: 'Contact & Support',
-  description:
-    'Questions, bug reports or feedback about Kahan Hai? Send our support team a message and keep a reference ID for follow-up.',
-}
+export const metadata = publicPageMetadata(
+  'Contact & Support',
+  'Questions, bug reports or feedback about Kahan Hai? Send our support team a message and keep a reference ID for follow-up.',
+  '/contact',
+)
 
 export default async function ContactPage() {
   const supabase = await createClient()

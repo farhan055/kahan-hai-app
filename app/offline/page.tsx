@@ -5,6 +5,7 @@ import { OfflineRetry } from '@/components/pwa/offline-retry'
 export const metadata: Metadata = {
   title: 'You are offline',
   description: 'Kahan Hai? keeps working offline for items already saved on this device.',
+  robots: { index: false, follow: false },
 }
 
 export default function OfflinePage() {
