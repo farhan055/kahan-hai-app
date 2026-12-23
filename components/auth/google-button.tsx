@@ -1,3 +1,12 @@
+'use client'
+
+import { useState } from 'react'
+import Link from 'next/link'
+import { AlertCircle, Loader2 } from 'lucide-react'
+import { clearGuestMode } from '@/lib/auth/guest'
+import { AUTH_NEXT_COOKIE, authCallbackUrl, safeNextPath } from '@/lib/auth/redirect-url'
+import { createClient } from '@/lib/supabase/client'
+
 function GoogleIcon() {
   return (
     <svg viewBox="0 0 48 48" aria-hidden className="size-[18px] shrink-0 sm:size-5">
@@ -21,24 +30,121 @@ function GoogleIcon() {
   )
 }
 
-export function GoogleButton() {
+function describeGoogleStartError(error: { message?: string; status?: number } | null): string {
+  const message = (error?.message ?? '').toLowerCase()
+  if (error?.status === 429 || message.includes('rate limit') || message.includes('too many')) {
+    return 'Too many attempts right now. Please wait a moment and try again.'
+  }
+  if (message.includes('not enabled') || message.includes('unsupported provider') || message.includes('provider')) {
+    return 'Google sign-in is not available right now. Please use email and password instead.'
+  }
+  return 'Could not start Google sign-in. Please try again.'
+}
+
+type GoogleButtonProps = {
+  enabled: boolean
+  nextPath?: string
+  context?: 'login' | 'signup'
+}
+
+export function GoogleButton({ enabled, nextPath, context = 'login' }: GoogleButtonProps) {
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  if (!enabled) {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <button
+          type="button"
+          disabled
+          aria-describedby="google-coming-soon"
+          className="flex h-12 w-full cursor-not-allowed items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-border bg-card px-3 text-[13.5px] font-bold text-foreground opacity-70 shadow-soft sm:gap-3 sm:px-4 sm:text-[15px]"
+        >
+          <GoogleIcon />
+          <span>Continue with Google</span>
+          <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary sm:px-2 sm:text-[11px]">
+            Coming soon
+          </span>
+        </button>
+        <p id="google-coming-soon" className="text-center text-xs leading-snug text-muted-foreground">
+          Google sign-in is coming soon. Use email and password for now.
+        </p>
+      </div>
+    )
+  }
+
+  async function handleGoogle() {
+    if (pending) return
+
+    setPending(true)
+    setError(null)
+
+    try {
+      const safeNext = safeNextPath(nextPath)
+      if (safeNext) {
+        const secure = window.location.protocol === 'https:' ? '; Secure' : ''
+        document.cookie = `${AUTH_NEXT_COOKIE}=${encodeURIComponent(safeNext)}; path=/; max-age=600; samesite=lax${secure}`
+      }
+
+      const supabase = createClient()
+      const { error: startError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: authCallbackUrl(),
+          queryParams: { prompt: 'select_account' },
+        },
+      })
+
+      if (startError) {
+        console.error('[v0] Google OAuth start failed', startError.message)
+        setError(describeGoogleStartError(startError))
+        setPending(false)
+        return
+      }
+
+      clearGuestMode()
+    } catch (startError) {
+      console.error('[v0] Google OAuth start threw', startError)
+      setError('Could not start Google sign-in. Check your connection and try again.')
+      setPending(false)
+    }
+  }
+
   return (
     <div className="flex flex-col gap-1.5">
       <button
         type="button"
-        disabled
-        aria-describedby="google-coming-soon"
-        className="flex h-12 w-full cursor-not-allowed items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-border bg-card px-3 text-[13.5px] font-bold text-foreground opacity-70 shadow-soft sm:gap-3 sm:px-4 sm:text-[15px]"
+        onClick={handleGoogle}
+        disabled={pending}
+        aria-describedby={error ? 'google-signin-error' : undefined}
+        className="flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-border bg-card px-3 text-[13.5px] font-bold text-foreground shadow-soft transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20 disabled:cursor-wait disabled:opacity-70 sm:gap-3 sm:px-4 sm:text-[15px]"
       >
-        <GoogleIcon />
-        <span>Continue with Google</span>
-        <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary sm:px-2 sm:text-[11px]">
-          Coming soon
-        </span>
+        {pending ? <Loader2 className="size-[18px] shrink-0 animate-spin sm:size-5" aria-hidden /> : <GoogleIcon />}
+        <span>{pending ? 'Connecting to Google…' : 'Continue with Google'}</span>
       </button>
-      <p id="google-coming-soon" className="text-center text-xs leading-snug text-muted-foreground">
-        Google sign-in is coming soon. Use email and password for now.
-      </p>
+      {error ? (
+        <p
+          id="google-signin-error"
+          role="alert"
+          className="flex items-start justify-center gap-1.5 text-center text-xs leading-snug text-destructive"
+        >
+          <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          {error}
+        </p>
+      ) : null}
+      {context === 'signup' ? (
+        <p className="text-center text-xs leading-snug text-muted-foreground">
+          By continuing with Google, you agree to our{' '}
+          <Link href="/terms-of-service" target="_blank" rel="noopener noreferrer" className="font-bold text-primary hover:underline">
+            Terms of Service
+          </Link>{' '}
+          and{' '}
+          <Link href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="font-bold text-primary hover:underline">
+            Privacy Policy
+          </Link>
+          .
+        </p>
+      ) : null}
     </div>
   )
 }

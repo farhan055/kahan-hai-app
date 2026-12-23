@@ -71,9 +71,9 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          To use cloud features you create an account with your first name, last name, email address and a password.
-          Other sign-in methods will only be offered if they are enabled in the app; sign-in with Google is currently
-          shown as “Coming soon” and is not available.
+          To use cloud features you can create an account with your first name, last name, email address and a
+          password, or sign in with Google when it is offered on the sign-in page. Options that are not offered on
+          the sign-in page are not enabled.
         </p>
         <p>
           You agree to provide accurate information and keep it up to date. You are responsible for keeping your

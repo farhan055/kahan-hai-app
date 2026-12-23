@@ -126,7 +126,9 @@ const SECTIONS: LegalSection[] = [
         <p>
           When you register, authentication is provided by Supabase Auth. Your account is identified by your email
           address, and the first and last names you provide are saved to your profile so the app can greet you and
-          show your initials. Sign-in with Google is displayed as “Coming soon” and is not currently available.
+          show your initials. If Sign in with Google is offered and you choose it, Google shares your name, email
+          address and profile photo with Supabase Auth, and we store your name and email address to create and
+          identify your account. We never receive your Google password.
         </p>
         <p>
           Your items, categories, rooms, storage locations and profile are stored in Supabase&apos;s hosted Postgres

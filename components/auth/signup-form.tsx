@@ -37,7 +37,7 @@ const FIELD_ORDER: FieldName[] = ['firstName', 'lastName', 'email', 'password', 
 
 const PASSWORD_REQUIREMENTS_ID = 'signup-password-requirements'
 
-export function SignupForm() {
+export function SignupForm({ googleEnabled }: { googleEnabled: boolean }) {
   const router = useRouter()
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
@@ -157,7 +157,7 @@ export function SignupForm() {
 
   return (
     <div className="flex flex-col gap-5">
-      <GoogleButton />
+      <GoogleButton enabled={googleEnabled} context="signup" />
       <AuthDivider />
 
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">

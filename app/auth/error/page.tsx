@@ -16,6 +16,7 @@ export default async function AuthErrorPage({
 }) {
   const { reason } = await searchParams
   const isVerification = reason === 'verification'
+  const isGoogleError = reason === 'google' || reason === 'google_denied' || reason === 'google_exists'
 
   if (isVerification) {
     return (
@@ -42,6 +43,53 @@ export default async function AuthErrorPage({
             className="text-center text-sm font-bold text-primary hover:underline"
           >
             Back to sign up
+          </Link>
+        </div>
+      </AuthShell>
+    )
+  }
+
+  if (isGoogleError) {
+    const title =
+      reason === 'google_denied'
+        ? 'Google sign-in was cancelled'
+        : reason === 'google_exists'
+          ? 'An account already exists'
+          : "Google sign-in didn't finish"
+
+    const message =
+      reason === 'google_denied'
+        ? 'Google sign-in was cancelled before it finished. You can try again, or use your email and password instead.'
+        : reason === 'google_exists'
+          ? 'An account with this email already exists. Log in with your email and password, then try Google again.'
+          : "We couldn't complete Google sign-in. This can happen if the request expired or was opened in a different browser."
+
+    return (
+      <AuthShell
+        title={title}
+        subtitle="You can try again or use your email and password to log in."
+        footer={
+          <>
+            Need help?{' '}
+            <Link href="/auth/forgot-password" className="font-bold text-primary hover:underline">
+              Reset your password
+            </Link>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-5">
+          <FormMessage tone="info">{message}</FormMessage>
+          <Link
+            href="/auth/login"
+            className="flex h-12 items-center justify-center rounded-2xl bg-primary text-[15px] font-bold text-primary-foreground transition-colors hover:bg-primary-strong"
+          >
+            {reason === 'google_denied' ? 'Try Google again' : 'Back to log in'}
+          </Link>
+          <Link
+            href="/auth/sign-up"
+            className="flex h-12 items-center justify-center rounded-2xl border border-border bg-card text-[15px] font-bold text-foreground transition-colors hover:bg-muted"
+          >
+            Create a new account
           </Link>
         </div>
       </AuthShell>
