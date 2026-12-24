@@ -22,7 +22,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { FormMessage } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
-import { KIND_LABELS } from '@/lib/admin/present'
+import { KIND_LABELS, formatDate } from '@/lib/admin/present'
 import { processQueueBatches } from '@/lib/admin/queue-client'
 import {
   DEFAULT_DELIVERY_PAGE_SIZE,
@@ -88,16 +88,37 @@ function pluralizeRecords(count: number): string {
   return `${count.toLocaleString('en-GB')} delivery log record${count === 1 ? '' : 's'}`
 }
 
+function filterDateLabel(value: string): string {
+  return formatDate(`${value}T00:00:00.000Z`)
+}
+
 function describeScope(filters: DeliveryLogFilters): string {
   const parts: string[] = []
   if (filters.search) parts.push(`search “${filters.search}”`)
   if (filters.status !== 'all') parts.push(`status “${filters.status}”`)
   if (filters.kind !== 'all') parts.push(`email type “${KIND_LABELS[filters.kind] ?? filters.kind}”`)
-  if (filters.from && filters.to) parts.push(`dates ${filters.from} to ${filters.to}`)
-  else if (filters.from) parts.push(`dates from ${filters.from}`)
-  else if (filters.to) parts.push(`dates up to ${filters.to}`)
+  if (filters.from && filters.to) parts.push(`dates ${filterDateLabel(filters.from)} to ${filterDateLabel(filters.to)}`)
+  else if (filters.from) parts.push(`dates from ${filterDateLabel(filters.from)}`)
+  else if (filters.to) parts.push(`dates up to ${filterDateLabel(filters.to)}`)
 
   return parts.length > 0 ? `search and filters (${parts.join(', ')})` : 'delivery history with no filters applied'
+}
+
+// A from date earlier than every logged email still matches everything, because the filter is a
+// range boundary rather than an exact day match. Spell the applied boundary out with years so the
+// rows on screen never look like they ignored the selected date.
+function describeDateBoundaries(filters: DeliveryLogFilters): string | null {
+  if (filters.from && filters.to) {
+    return `from ${filterDateLabel(filters.from)} to ${filterDateLabel(filters.to)}`
+  }
+  if (filters.from) return `on or after ${filterDateLabel(filters.from)}`
+  if (filters.to) return `on or before ${filterDateLabel(filters.to)}`
+  return null
+}
+
+function describeDateFilter(filters: DeliveryLogFilters): string | null {
+  const boundaries = describeDateBoundaries(filters)
+  return boundaries ? `Showing emails created ${boundaries}` : null
 }
 
 export function AdminDeliveryLog({ initialData }: AdminDeliveryLogProps) {
@@ -176,6 +197,11 @@ export function AdminDeliveryLog({ initialData }: AdminDeliveryLogProps) {
   const counts = data?.counts ?? initialData.counts
   const stats = data?.stats ?? initialData.stats
   const dbKinds = data?.kinds ?? initialData.kinds
+  const logRange = data?.range ?? initialData.range
+  const logSpan =
+    logRange.oldest && logRange.newest
+      ? `${formatDate(logRange.oldest)} – ${formatDate(logRange.newest)}`
+      : null
 
   useEffect(() => {
     if (!data) return
@@ -194,6 +220,9 @@ export function AdminDeliveryLog({ initialData }: AdminDeliveryLogProps) {
 
   const hasActiveFilters = Boolean(searchInput || appliedSearch || status !== 'all' || kind !== 'all' || from || to)
   const hasAppliedFilters = Boolean(appliedSearch || status !== 'all' || kind !== 'all' || from || to)
+  const hasDateFilter = Boolean(from || to)
+  const dateFilterSummary = describeDateFilter(filters)
+  const dateBoundaries = describeDateBoundaries(filters)
 
   const kindOptions = useMemo(() => {
     const options = Object.entries(KIND_LABELS).map(([value, label]) => ({ value, label }))
@@ -678,6 +707,19 @@ export function AdminDeliveryLog({ initialData }: AdminDeliveryLogProps) {
               </Button>
             ) : null}
           </div>
+
+          <p className="text-xs leading-relaxed text-muted-foreground" aria-live="polite">
+            {dateFilterSummary ? (
+              <>
+                <span className="font-bold text-foreground">{dateFilterSummary} (UTC)</span>
+                {logSpan ? ` · Emails in the log are dated ${logSpan} (UTC).` : '.'}
+              </>
+            ) : logSpan ? (
+              `All dates · emails in the log are dated ${logSpan} (UTC).`
+            ) : (
+              'All dates (UTC).'
+            )}
+          </p>
         </div>
 
         {selection && selectedCount > 0 ? (
@@ -777,7 +819,14 @@ export function AdminDeliveryLog({ initialData }: AdminDeliveryLogProps) {
                     </span>
                     <p className="mt-3 text-sm font-bold text-foreground">No matching delivery records</p>
                     <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-muted-foreground">
-                      Try a different recipient email, subject, email type or delivery ID, or adjust your filters.
+                      {hasDateFilter && dateBoundaries ? (
+                        <>
+                          No emails were created {dateBoundaries} (UTC)
+                          {logSpan ? ` — emails in the log are dated ${logSpan} (UTC).` : '.'}
+                        </>
+                      ) : (
+                        'Try a different recipient email, subject, email type or delivery ID, or adjust your filters.'
+                      )}
                     </p>
                     <Button
                       type="button"

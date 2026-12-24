@@ -25,7 +25,7 @@ function safeAdminNextPath(value: string | string[] | undefined): string {
 export default async function AdminLoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string | string[] }>
+  searchParams: Promise<{ next?: string | string[]; expired?: string | string[] }>
 }) {
   const session = await getAdminSession()
   if (session) redirect('/admin')
@@ -33,6 +33,7 @@ export default async function AdminLoginPage({
   const params = await searchParams
   const nextPath = safeAdminNextPath(params.next)
   const configured = isAdminConfigured()
+  const expired = params.expired === '1'
 
   return (
     <main className="screen-enter relative flex min-h-dvh flex-col overflow-hidden bg-background">
@@ -57,6 +58,14 @@ export default async function AdminLoginPage({
           <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
             Use the admin email and password configured for this deployment.
           </p>
+
+          {expired ? (
+            <div className="mt-5">
+              <FormMessage tone="info">
+                Your admin session ended. Sessions last up to 1 hour for security — sign in again to continue.
+              </FormMessage>
+            </div>
+          ) : null}
 
           <div className="mt-6">
             {configured ? (

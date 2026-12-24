@@ -74,6 +74,15 @@ export function LoginForm({ googleEnabled, nextPath }: LoginFormProps) {
         return
       }
 
+      // Starts the 1-hour session timer the app checks on every visit.
+      const sessionResponse = await fetch('/api/auth/session/start', { method: 'POST' })
+      if (!sessionResponse.ok) {
+        await supabase.auth.signOut().catch(() => {})
+        setFormError('Could not start your session right now. Please try again.')
+        setPending(false)
+        return
+      }
+
       clearGuestMode()
       // Sends the welcome email once per account; the endpoint ignores repeat calls.
       void fetch('/api/email/welcome', { method: 'POST' }).catch(() => {})

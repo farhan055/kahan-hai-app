@@ -77,6 +77,11 @@ export type DeliveryLogCounts = {
   failed: number
 }
 
+export type DeliveryLogDateRange = {
+  oldest: string | null
+  newest: string | null
+}
+
 export type DeliveryLogListResponse = {
   rows: AdminLogRow[]
   total: number
@@ -86,4 +91,5 @@ export type DeliveryLogListResponse = {
   counts: DeliveryLogCounts
   stats: AdminStats
   kinds: string[]
+  range: DeliveryLogDateRange
 }

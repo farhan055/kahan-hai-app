@@ -196,6 +196,7 @@ export async function listDeliveryLogs(query: DeliveryLogQuery): Promise<Deliver
   const kinds = Array.isArray(payload.kinds)
     ? (payload.kinds as unknown[]).filter((kind): kind is string => typeof kind === 'string')
     : []
+  const range = (payload.range ?? {}) as Record<string, unknown>
   const total = toCount(payload.total)
 
   return {
@@ -216,6 +217,10 @@ export async function listDeliveryLogs(query: DeliveryLogQuery): Promise<Deliver
       failed: toCount(stats.failed),
     },
     kinds,
+    range: {
+      oldest: typeof range.oldest === 'string' ? range.oldest : null,
+      newest: typeof range.newest === 'string' ? range.newest : null,
+    },
   }
 }
 
