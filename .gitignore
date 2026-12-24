@@ -19,6 +19,13 @@ yarn-error.log*
 # env files
 .env*
 
+# Android signing material and Firebase client configuration
+/android/app/google-services.json
+*.jks
+*.keystore
+/android/app/build/
+/android/build/
+
 # vercel
 .vercel
 

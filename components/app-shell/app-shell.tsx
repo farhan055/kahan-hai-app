@@ -20,7 +20,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <TopBar />
         <main
           id="main-content"
-          className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-5 sm:px-6 sm:pt-6 md:pb-12 lg:px-10 lg:pt-8"
+          className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(7rem_+_var(--native-banner-height,0px))] pt-5 sm:px-6 sm:pt-6 md:pb-12 lg:px-10 lg:pt-8"
         >
           {children}
         </main>

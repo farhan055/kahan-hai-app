@@ -58,7 +58,7 @@ export function BottomTabBar() {
       <nav
         aria-label="Primary"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 shadow-[0_-10px_30px_-16px_rgb(16_35_75/0.35)] backdrop-blur md:hidden"
-        style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
+        style={{ bottom: 'var(--native-banner-height, 0px)', paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
       >
         <ul className="mx-auto flex w-full max-w-md items-end px-2 pt-2">
           {LEFT_TABS.map((tab) => (

@@ -1,6 +1,8 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Inter } from 'next/font/google'
+import { NativeAdBanner } from '@/components/native/native-ad-banner'
+import { NativeAppBridge } from '@/components/native/native-app-bridge'
 import { ServiceWorkerRegister } from '@/components/pwa/service-worker-register'
 import { PressFeedback } from '@/components/ui/press-feedback'
 import { HOME_DESCRIPTION, HOME_TITLE, SITE_ORIGIN, SOCIAL_IMAGE } from '@/lib/seo'
@@ -57,6 +59,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  viewportFit: 'cover',
   colorScheme: 'light',
   themeColor: '#1769F5',
 }
@@ -72,6 +75,8 @@ export default function RootLayout({
         {children}
         <PressFeedback />
         <ServiceWorkerRegister />
+        <NativeAppBridge />
+        <NativeAdBanner />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

@@ -74,9 +74,10 @@ const SECTIONS: LegalSection[] = [
             read by our server and authorised administrators; it is never shown publicly.
           </li>
           <li>
-            <strong>Permission status:</strong> camera and notification permissions belong to your browser. The app
-            checks whether the relevant permission is granted, denied or not yet decided so it can show the right
-            message or fallback, but it cannot see your permissions for other sites or features.
+            <strong>Permission status:</strong> camera and browser-alert permissions belong to your browser. On
+            Android, camera and native-notification permissions belong to the installed app. Kahan Hai? checks only the
+            relevant permission status so it can show the right prompt or fallback; it cannot inspect permissions for
+            other apps or features.
           </li>
           <li>
             <strong>Technical data needed to run the service:</strong> session cookies used by Supabase Auth, local
@@ -86,6 +87,16 @@ const SECTIONS: LegalSection[] = [
           <li>
             <strong>Aggregated usage analytics:</strong> in production, Vercel Analytics may collect aggregated
             page-view information. We do not use it to build advertising profiles.
+          </li>
+          <li>
+            <strong>Android advertising (when enabled):</strong> Google Mobile Ads may process device identifiers, IP
+            address, diagnostics and ad interactions to deliver and measure ads and help prevent invalid activity. Ads
+            are limited to browsing screens. The Google consent SDK controls whether an ad request may be made where
+            consent is required, and required privacy options can be reopened in Android Settings. See the{' '}
+            <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="font-bold text-primary hover:underline">
+              Google Privacy Policy
+            </a>
+            .
           </li>
         </ul>
         <p>
