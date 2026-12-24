@@ -28,6 +28,7 @@ import {
   DEFAULT_DELIVERY_PAGE_SIZE,
   DELIVERY_PAGE_SIZES,
   type AdminLogRow,
+  type DeliveryLogDateRange,
   type DeliveryLogFilters,
   type DeliveryLogListResponse,
   type DeliveryPageSize,
@@ -119,6 +120,20 @@ function describeDateBoundaries(filters: DeliveryLogFilters): string | null {
 function describeDateFilter(filters: DeliveryLogFilters): string | null {
   const boundaries = describeDateBoundaries(filters)
   return boundaries ? `Showing emails created ${boundaries}` : null
+}
+
+// Range bounds are inclusive, so a date that reaches past the logged span legitimately keeps
+// every row on screen. Report that explicitly instead of looking like the filter was ignored.
+function dateRangeCoversWholeLog(filters: DeliveryLogFilters, logRange: DeliveryLogDateRange): boolean {
+  const oldest = logRange.oldest ? Date.parse(logRange.oldest) : Number.NaN
+  const newest = logRange.newest ? Date.parse(logRange.newest) : Number.NaN
+  if (Number.isNaN(oldest) || Number.isNaN(newest)) return false
+
+  const fromStart = filters.from ? Date.parse(`${filters.from}T00:00:00.000Z`) : null
+  const toEnd = filters.to ? Date.parse(`${filters.to}T23:59:59.999Z`) : null
+  if (fromStart === null && toEnd === null) return false
+
+  return (fromStart === null || fromStart <= oldest) && (toEnd === null || toEnd >= newest)
 }
 
 export function AdminDeliveryLog({ initialData }: AdminDeliveryLogProps) {
@@ -223,6 +238,7 @@ export function AdminDeliveryLog({ initialData }: AdminDeliveryLogProps) {
   const hasDateFilter = Boolean(from || to)
   const dateFilterSummary = describeDateFilter(filters)
   const dateBoundaries = describeDateBoundaries(filters)
+  const dateRangeCoversLog = dateRangeCoversWholeLog(filters, logRange)
 
   const kindOptions = useMemo(() => {
     const options = Object.entries(KIND_LABELS).map(([value, label]) => ({ value, label }))
@@ -237,13 +253,13 @@ export function AdminDeliveryLog({ initialData }: AdminDeliveryLogProps) {
   }, [dbKinds])
 
   const summaryCards = [
-    { label: 'Pending', value: stats.pending, icon: Clock3, tone: 'default' as const },
-    { label: 'Sent', value: stats.sent, icon: MailCheck, tone: 'success' as const },
+    { label: 'Pending', value: counts.pending, icon: Clock3, tone: 'default' as const },
+    { label: 'Sent', value: counts.sent, icon: MailCheck, tone: 'success' as const },
     {
       label: 'Failed',
-      value: stats.failed,
+      value: counts.failed,
       icon: AlertTriangle,
-      tone: stats.failed > 0 ? ('warning' as const) : ('default' as const),
+      tone: counts.failed > 0 ? ('warning' as const) : ('default' as const),
     },
   ]
 
@@ -713,6 +729,9 @@ export function AdminDeliveryLog({ initialData }: AdminDeliveryLogProps) {
               <>
                 <span className="font-bold text-foreground">{dateFilterSummary} (UTC)</span>
                 {logSpan ? ` · Emails in the log are dated ${logSpan} (UTC).` : '.'}
+                {dateRangeCoversLog
+                  ? ' Every logged email falls inside this range, so all of them are listed.'
+                  : null}
               </>
             ) : logSpan ? (
               `All dates · emails in the log are dated ${logSpan} (UTC).`
