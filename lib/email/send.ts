@@ -277,7 +277,7 @@ export type PublishInput = {
   body?: string
   ctaLabel?: string
   ctaUrl?: string
-  publishedBy: string
+  publishedBy: string | null
 }
 
 export type PublishResult =
