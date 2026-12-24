@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { GUEST_COOKIE } from '@/lib/auth/guest'
 import { ensureProfileNames } from '@/lib/auth/oauth'
 import { AUTH_NEXT_COOKIE, safeNextPath } from '@/lib/auth/redirect-url'
+import { USER_SESSION_COOKIE, createUserSessionToken, userSessionCookieOptions } from '@/lib/auth/session-policy'
 import { sendWelcomeOnce } from '@/lib/email/send'
 import { createClient } from '@/lib/supabase/server'
 
@@ -90,5 +91,10 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return clearGuestCookie(NextResponse.redirect(`${origin}${next}`))
+  const response = clearGuestCookie(NextResponse.redirect(`${origin}${next}`))
+  if (user) {
+    const sessionToken = createUserSessionToken(user.id)
+    if (sessionToken) response.cookies.set(USER_SESSION_COOKIE, sessionToken, userSessionCookieOptions())
+  }
+  return response
 }

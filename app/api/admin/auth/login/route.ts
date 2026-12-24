@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import {
   ADMIN_COOKIE_NAME,
-  ADMIN_SESSION_TTL_MS,
   adminCookieOptions,
   createAdminSessionToken,
   isAdminConfigured,
@@ -92,6 +91,6 @@ export async function POST(request: Request) {
   }
 
   const response = NextResponse.json({ ok: true })
-  response.cookies.set(ADMIN_COOKIE_NAME, token, adminCookieOptions(Math.floor(ADMIN_SESSION_TTL_MS / 1000)))
+  response.cookies.set(ADMIN_COOKIE_NAME, token, adminCookieOptions())
   return response
 }

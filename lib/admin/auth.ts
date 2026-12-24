@@ -2,7 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { cookies } from 'next/headers'
 
 export const ADMIN_COOKIE_NAME = 'kh_admin_session'
-export const ADMIN_SESSION_TTL_MS = 1000 * 60 * 60 * 8
+export const ADMIN_SESSION_TTL_MS = 1000 * 60 * 60
 
 export type AdminIdentity = {
   id: string
@@ -28,15 +28,16 @@ export function isAdminConfigured(): boolean {
   return Boolean(getConfiguredEmail() && getConfiguredPassword())
 }
 
-export function adminCookieOptions(maxAge: number) {
+export function adminCookieOptions(maxAge?: number) {
   // Preview deployments are embedded in the v0 preview iframe, where a Lax cookie is not sent.
   const isPreview = process.env.VERCEL_ENV === 'preview'
+  // No maxAge by default keeps this a browser-session cookie, so closing the browser signs the admin out.
   return {
     httpOnly: true,
     sameSite: isPreview ? ('none' as const) : ('lax' as const),
     secure: isPreview || process.env.NODE_ENV === 'production',
     path: '/',
-    maxAge,
+    ...(maxAge !== undefined ? { maxAge } : {}),
   }
 }
 
