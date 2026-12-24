@@ -8,12 +8,14 @@ import {
   BellRing,
   CheckCircle2,
   ExternalLink,
+  FileText,
   Loader2,
   MailCheck,
   RefreshCw,
   Send,
   ShieldAlert,
 } from 'lucide-react'
+import { PRIVACY_POLICY_UPDATE } from '@/lib/email/privacy-update'
 import { Button } from '@/components/ui/button'
 import { FormMessage } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -79,7 +81,7 @@ const DOC_TYPE_LABELS: Record<string, string> = {
 
 const PREVIEW_OPTIONS = [
   { value: 'welcome', label: 'Welcome email' },
-  { value: 'privacy_update', label: 'Privacy Policy update' },
+  { value: 'privacy_update', label: 'Privacy Policy update (prepared 24 Dec 2026)' },
   { value: 'terms_update', label: 'Terms of Service update' },
   { value: 'announcement', label: 'Product announcement' },
   { value: 'support_acknowledgement', label: 'Support auto-acknowledgement' },
@@ -145,6 +147,7 @@ export function AdminNotificationsView({ adminEmail, config, versions, logs, sta
 
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [publishing, setPublishing] = useState(false)
+  const [sendingTest, setSendingTest] = useState(false)
   const [publishMessage, setPublishMessage] = useState<ToneMessage>(null)
 
   const [previewKind, setPreviewKind] = useState('welcome')
@@ -182,23 +185,58 @@ export function AdminNotificationsView({ adminEmail, config, versions, logs, sta
     if (changes.some((line) => line.length < 3 || line.length > 300)) {
       return 'Each change line must be between 3 and 300 characters.'
     }
+    if (ctaLabel.trim().length > 40) return 'Button label must be 40 characters or fewer.'
+    const url = ctaUrl.trim()
+    if (url && !url.startsWith('/') && !/^https?:\/\//i.test(url)) {
+      return 'Button link must start with / or http(s)://.'
+    }
     if (!isAnnouncement) {
       if (changes.length === 0) return 'Add at least one line describing what changed.'
       if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)) return 'Choose an effective date.'
-    } else {
-      if (body.trim().length > 4000) return 'Body must be 4000 characters or fewer.'
-      if (ctaLabel.trim().length > 40) return 'Button label must be 40 characters or fewer.'
-      const url = ctaUrl.trim()
-      if (url && !url.startsWith('/') && !/^https?:\/\//i.test(url)) {
-        return 'Button link must start with / or http(s)://.'
-      }
+    } else if (body.trim().length > 4000) {
+      return 'Body must be 4000 characters or fewer.'
     }
     return null
   }
 
+  function buildDraftPayload() {
+    return {
+      documentType: docType,
+      version: version.trim(),
+      title: title.trim(),
+      summary: summary.trim(),
+      changes: parsedChanges(),
+      changeLevel: isAnnouncement ? 'routine' : changeLevel,
+      effectiveDate: isAnnouncement ? todayIso() : effectiveDate,
+      body: isAnnouncement ? body.trim() : '',
+      ctaLabel: ctaLabel.trim(),
+      ctaUrl: ctaUrl.trim(),
+    }
+  }
+
+  function loadPreparedPrivacyUpdate() {
+    const prepared = PRIVACY_POLICY_UPDATE
+    setDocType(prepared.documentType)
+    setVersion(prepared.version)
+    setTitle(prepared.title)
+    setSummary(prepared.summary)
+    setChangesText(prepared.changes.join('\n'))
+    setChangeLevel(prepared.changeLevel)
+    setEffectiveDate(prepared.effectiveDate)
+    setBody('')
+    setCtaLabel(prepared.ctaLabel)
+    setCtaUrl(prepared.ctaUrl)
+    setPreviewKind('privacy_update')
+    setConfirmOpen(false)
+    setPublishMessage({
+      tone: 'info',
+      text: 'Prepared Privacy Policy update loaded for 24 December 2026. Preview it, send yourself a test copy, then review and publish when you are ready.',
+    })
+  }
+
   function handleReview(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (publishing) return
+    if (publishing || sendingTest) return
     setPublishMessage(null)
     const problem = validateForm()
     if (problem) {
@@ -207,6 +245,41 @@ export function AdminNotificationsView({ adminEmail, config, versions, logs, sta
       return
     }
     setConfirmOpen(true)
+  }
+
+  async function handleSendTestCopy() {
+    if (sendingTest || publishing) return
+    setPublishMessage(null)
+    const problem = validateForm()
+    if (problem) {
+      setPublishMessage({ tone: 'error', text: problem })
+      return
+    }
+
+    setSendingTest(true)
+    try {
+      const response = await fetch('/api/admin/notifications/test-update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildDraftPayload()),
+      })
+      const data = (await response.json().catch(() => null)) as
+        | { ok?: boolean; error?: string; recipient?: string }
+        | null
+
+      if (!response.ok || !data?.ok) {
+        setPublishMessage({ tone: 'error', text: data?.error ?? 'The test copy could not be sent.' })
+      } else {
+        setPublishMessage({
+          tone: 'success',
+          text: `Test copy sent to ${data.recipient ?? adminEmail}. No users were emailed. Check that inbox (and Spam) before publishing.`,
+        })
+      }
+      router.refresh()
+    } catch {
+      setPublishMessage({ tone: 'error', text: 'Could not reach the server to send the test copy.' })
+    }
+    setSendingTest(false)
   }
 
   async function handleConfirmPublish() {
@@ -218,18 +291,7 @@ export function AdminNotificationsView({ adminEmail, config, versions, logs, sta
       const response = await fetch('/api/admin/notifications/publish', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          documentType: docType,
-          version: version.trim(),
-          title: title.trim(),
-          summary: summary.trim(),
-          changes: parsedChanges(),
-          changeLevel: isAnnouncement ? 'routine' : changeLevel,
-          effectiveDate: isAnnouncement ? todayIso() : effectiveDate,
-          body: isAnnouncement ? body.trim() : '',
-          ctaLabel: isAnnouncement ? ctaLabel.trim() : '',
-          ctaUrl: isAnnouncement ? ctaUrl.trim() : '',
-        }),
+        body: JSON.stringify(buildDraftPayload()),
       })
       const data = (await response.json().catch(() => null)) as
         | {
@@ -508,8 +570,33 @@ export function AdminNotificationsView({ adminEmail, config, versions, logs, sta
           </h2>
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
             Records a new version and queues one email per eligible user. Users with the matching notification type
-            switched off are skipped.
+            switched off are skipped. Nothing is sent to users until you review, publish, and then process the delivery
+            queue.
           </p>
+
+          {docType === 'privacy_policy' ? (
+            <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-primary/20 bg-secondary/70 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="flex items-center gap-2 text-sm font-bold text-foreground">
+                  <FileText className="size-4 shrink-0 text-primary" aria-hidden />
+                  Prepared update · 24 December 2026
+                </p>
+                <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+                  Loads the Privacy Policy update email with the “View Updated Privacy Policy” button. Sending a test
+                  copy goes to you only — no users are emailed.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={loadPreparedPrivacyUpdate}
+                disabled={publishing || sendingTest}
+                className="h-10 shrink-0 rounded-xl border-border bg-card px-4 text-sm font-bold text-foreground hover:bg-muted"
+              >
+                Load prepared update
+              </Button>
+            </div>
+          ) : null}
 
           <form onSubmit={handleReview} noValidate className="mt-5 flex flex-col gap-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -640,40 +727,45 @@ export function AdminNotificationsView({ adminEmail, config, versions, logs, sta
                     }}
                   />
                 </div>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="publish-cta-label" className="text-sm font-bold text-foreground">
-                      Button label <span className="font-medium text-muted-foreground">(optional)</span>
-                    </label>
-                    <Input
-                      id="publish-cta-label"
-                      placeholder="Open Kahan Hai?"
-                      value={ctaLabel}
-                      maxLength={40}
-                      onChange={(event) => {
-                        setCtaLabel(event.target.value)
-                        closeConfirmOnEdit()
-                      }}
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="publish-cta-url" className="text-sm font-bold text-foreground">
-                      Button link <span className="font-medium text-muted-foreground">(optional)</span>
-                    </label>
-                    <Input
-                      id="publish-cta-url"
-                      placeholder="/home or https://…"
-                      value={ctaUrl}
-                      maxLength={500}
-                      onChange={(event) => {
-                        setCtaUrl(event.target.value)
-                        closeConfirmOnEdit()
-                      }}
-                    />
-                  </div>
-                </div>
               </>
             ) : null}
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="publish-cta-label" className="text-sm font-bold text-foreground">
+                  Email button label <span className="font-medium text-muted-foreground">(optional)</span>
+                </label>
+                <Input
+                  id="publish-cta-label"
+                  placeholder={isAnnouncement ? 'Open Kahan Hai?' : 'View Updated Privacy Policy'}
+                  value={ctaLabel}
+                  maxLength={40}
+                  onChange={(event) => {
+                    setCtaLabel(event.target.value)
+                    closeConfirmOnEdit()
+                  }}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="publish-cta-url" className="text-sm font-bold text-foreground">
+                  Email button link <span className="font-medium text-muted-foreground">(optional)</span>
+                </label>
+                <Input
+                  id="publish-cta-url"
+                  placeholder={isAnnouncement ? '/home or https://…' : '/privacy-policy or https://…'}
+                  value={ctaUrl}
+                  maxLength={500}
+                  onChange={(event) => {
+                    setCtaUrl(event.target.value)
+                    closeConfirmOnEdit()
+                  }}
+                />
+              </div>
+            </div>
+            <p className="-mt-2 text-[13px] leading-snug text-muted-foreground">
+              Leave blank to use the default button for this email type. A link starting with / opens on the
+              app&apos;s own domain.
+            </p>
 
             <div className="flex flex-col gap-1.5">
               <label htmlFor="publish-changes" className="text-sm font-bold text-foreground">
@@ -748,10 +840,30 @@ export function AdminNotificationsView({ adminEmail, config, versions, logs, sta
                 </div>
               </div>
             ) : (
-              <Button type="submit" disabled={publishing} className="h-12 w-full rounded-2xl text-[15px] font-bold">
-                <Send className="size-4" aria-hidden />
-                Review &amp; publish
-              </Button>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button
+                  type="submit"
+                  disabled={publishing || sendingTest}
+                  className="h-12 flex-1 rounded-2xl text-[15px] font-bold"
+                >
+                  <Send className="size-4" aria-hidden />
+                  Review &amp; publish
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void handleSendTestCopy()}
+                  disabled={sendingTest || publishing}
+                  className="h-12 flex-1 rounded-2xl border-border bg-card px-5 text-[15px] font-bold text-foreground hover:bg-muted"
+                >
+                  {sendingTest ? (
+                    <Loader2 className="size-4 animate-spin" aria-hidden />
+                  ) : (
+                    <MailCheck className="size-4" aria-hidden />
+                  )}
+                  {sendingTest ? 'Sending test…' : 'Send test copy to me'}
+                </Button>
+              </div>
             )}
           </form>
 

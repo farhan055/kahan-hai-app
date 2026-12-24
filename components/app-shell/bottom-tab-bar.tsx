@@ -105,6 +105,7 @@ export function BottomTabBar() {
         <div className="fixed inset-0 z-50 md:hidden">
           <button
             type="button"
+            data-no-press
             aria-label="Close menu"
             onClick={() => setMoreOpen(false)}
             className="absolute inset-0 bg-foreground/40 backdrop-blur-[2px]"

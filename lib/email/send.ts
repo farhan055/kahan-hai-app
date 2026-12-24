@@ -350,9 +350,9 @@ export async function publishNotification(input: PublishInput): Promise<PublishR
       changes: input.changes,
       changeLevel: input.changeLevel,
       effectiveDate: input.effectiveDate,
-      ...(input.documentType === 'announcement'
-        ? { highlights: input.changes, body: input.body ?? '', ctaLabel: input.ctaLabel ?? '', ctaUrl: input.ctaUrl ?? '' }
-        : {}),
+      ctaLabel: input.ctaLabel ?? '',
+      ctaUrl: input.ctaUrl ?? '',
+      ...(input.documentType === 'announcement' ? { highlights: input.changes, body: input.body ?? '' } : {}),
     }
 
     const subject = renderEmail(kind, baseMetadata, config).subject
@@ -389,6 +389,56 @@ export async function publishNotification(input: PublishInput): Promise<PublishR
 }
 
 export type TestEmailResult = { ok: true } | { ok: false; error: string }
+
+type NotificationDraftInput = Omit<PublishInput, 'publishedBy'>
+
+/** Sends a single preview copy of a notification draft to the requesting administrator only. */
+export async function sendNotificationDraftTest(input: {
+  recipient: string
+  requestedBy: string
+  draft: NotificationDraftInput
+}): Promise<TestEmailResult> {
+  const config = getEmailConfig()
+  const { draft } = input
+  const kind: EmailKind =
+    draft.documentType === 'privacy_policy'
+      ? 'privacy_update'
+      : draft.documentType === 'terms_of_service'
+        ? 'terms_update'
+        : 'announcement'
+
+  const metadata = {
+    documentType: draft.documentType,
+    version: draft.version,
+    title: draft.title,
+    summary: draft.summary,
+    changes: draft.changes,
+    changeLevel: draft.changeLevel,
+    effectiveDate: draft.effectiveDate,
+    ctaLabel: draft.ctaLabel ?? '',
+    ctaUrl: draft.ctaUrl ?? '',
+    ...(draft.documentType === 'announcement' ? { highlights: draft.changes, body: draft.body ?? '' } : {}),
+    firstName: '',
+    testMode: true,
+    testRecipient: input.recipient,
+    requestedBy: input.requestedBy,
+  }
+
+  const result = await insertAndDeliver(
+    {
+      dedupeKey: `test-update:${kind}:${randomUUID()}`,
+      userId: null,
+      kind,
+      transport: 'noreply',
+      to: input.recipient,
+      replyTo: config.supportEmail,
+      metadata,
+    },
+    config,
+  )
+
+  return result.status === 'sent' ? { ok: true } : { ok: false, error: result.error ?? 'The test copy could not be sent.' }
+}
 
 export async function sendTestEmail(input: { transport: TransportName; recipient: string; requestedBy: string }): Promise<TestEmailResult> {
   const config = getEmailConfig()
