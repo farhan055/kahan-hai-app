@@ -1,0 +1,36 @@
+import { NextResponse } from 'next/server'
+import { requireAdmin } from '@/lib/admin/auth'
+import { publishDraftSchema } from '@/lib/email/draft-schema'
+import { sendNotificationDraftTest } from '@/lib/email/send'
+
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+export const maxDuration = 60
+
+// Sends the current update draft to the signed-in administrator only. Nothing is queued for users.
+export async function POST(request: Request) {
+  const admin = await requireAdmin()
+  if (!admin) return NextResponse.json({ ok: false, error: 'Not authorized.' }, { status: 403 })
+
+  let body: unknown
+  try {
+    body = await request.json()
+  } catch {
+    return NextResponse.json({ ok: false, error: 'Invalid request.' }, { status: 400 })
+  }
+
+  const parsed = publishDraftSchema.safeParse(body)
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0]
+    return NextResponse.json({ ok: false, error: issue?.message ?? 'Please check the form and try again.' }, { status: 400 })
+  }
+
+  const data = parsed.data
+  const result = await sendNotificationDraftTest({
+    recipient: admin.email,
+    requestedBy: admin.email,
+    draft: { ...data, changes: data.changes.filter(Boolean) },
+  })
+
+  return NextResponse.json({ ...result, recipient: admin.email }, { status: result.ok ? 200 : 502 })
+}

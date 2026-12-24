@@ -1,14 +1,16 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Bell } from 'lucide-react'
+import { DeviceNotificationsCard } from '@/components/settings/device-notifications-card'
 import { NotificationPreferencesForm } from '@/components/settings/notification-preferences-form'
 import { buttonVariants } from '@/components/ui/button'
 import { createClient } from '@/lib/supabase/server'
 import { cn } from '@/lib/utils'
 
 export const metadata: Metadata = {
-  title: 'Email notifications',
-  description: 'Choose which emails Kahan Hai? sends you about product updates, the Privacy Policy and the Terms of Service.',
+  title: 'Notifications',
+  description:
+    'Choose which emails Kahan Hai? sends you about product updates, the Privacy Policy and the Terms of Service, and manage optional browser alerts on this device.',
 }
 
 export default async function NotificationsPage() {
@@ -19,11 +21,11 @@ export default async function NotificationsPage() {
 
   if (!user) {
     return (
-      <div className="fade-up mx-auto flex w-full max-w-2xl flex-col gap-5">
+      <div className="fade-up mx-auto flex w-full max-w-3xl flex-col gap-5">
         <header>
-          <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">Email notifications</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">Notifications</h1>
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
-            Choose which emails Kahan Hai? sends you.
+            Choose which emails Kahan Hai? sends you, and control optional browser alerts on this device.
           </p>
         </header>
 
@@ -53,6 +55,8 @@ export default async function NotificationsPage() {
             </Link>
           </div>
         </section>
+
+        <DeviceNotificationsCard />
       </div>
     )
   }
@@ -66,9 +70,9 @@ export default async function NotificationsPage() {
   return (
     <div className="fade-up mx-auto flex w-full max-w-3xl flex-col gap-5">
       <header>
-        <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">Email notifications</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">Notifications</h1>
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
-          Pick what lands in your inbox — you can change this anytime.
+          Pick what lands in your inbox and whether this device shows browser alerts — you can change this anytime.
         </p>
       </header>
 
@@ -81,6 +85,8 @@ export default async function NotificationsPage() {
           termsUpdates: data?.terms_updates ?? true,
         }}
       />
+
+      <DeviceNotificationsCard />
     </div>
   )
 }

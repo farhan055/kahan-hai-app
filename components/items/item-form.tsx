@@ -4,6 +4,7 @@ import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Camera, ImagePlus, Loader2, Plus, Trash2, X } from 'lucide-react'
+import { CameraCapture } from '@/components/items/camera-capture'
 import { useAppData } from '@/components/providers/app-data-provider'
 import { Button } from '@/components/ui/button'
 import { Field, FormMessage } from '@/components/ui/field'
@@ -13,6 +14,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { IMAGE_ACCEPT, LIMITS } from '@/lib/defaults'
 import { compressImageFile } from '@/lib/images'
 import type { ItemRecord } from '@/lib/types'
+import { cn } from '@/lib/utils'
 
 type ItemFormProps = {
   item?: ItemRecord
@@ -101,7 +103,9 @@ export function ItemForm({ item }: ItemFormProps) {
   const [imageTouched, setImageTouched] = useState(false)
   const [imageBusy, setImageBusy] = useState(false)
   const [imageError, setImageError] = useState<string | null>(null)
+  const [cameraOpen, setCameraOpen] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const cameraButtonRef = useRef<HTMLButtonElement>(null)
 
   const [newCategoryOpen, setNewCategoryOpen] = useState(false)
   const [newRoomOpen, setNewRoomOpen] = useState(false)
@@ -124,11 +128,7 @@ export function ItemForm({ item }: ItemFormProps) {
   })
   const selectedLocationHidden = locationId && !roomLocations.some((location) => location.id === locationId)
 
-  async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) return
-
+  async function applyImageFile(file: File) {
     setImageError(null)
     setImageBusy(true)
     try {
@@ -140,6 +140,35 @@ export function ItemForm({ item }: ItemFormProps) {
     } finally {
       setImageBusy(false)
     }
+  }
+
+  async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    await applyImageFile(file)
+  }
+
+  function handleCameraOpen() {
+    setImageError(null)
+    setCameraOpen(true)
+  }
+
+  function handleCameraClose() {
+    setCameraOpen(false)
+    window.requestAnimationFrame(() => cameraButtonRef.current?.focus())
+  }
+
+  async function handleCameraConfirm(file: File) {
+    setCameraOpen(false)
+    window.requestAnimationFrame(() => cameraButtonRef.current?.focus())
+    await applyImageFile(file)
+  }
+
+  function handleChooseGalleryFromCamera() {
+    setCameraOpen(false)
+    window.requestAnimationFrame(() => cameraButtonRef.current?.focus())
+    fileInputRef.current?.click()
   }
 
   function handleRemovePhoto() {
@@ -273,6 +302,7 @@ export function ItemForm({ item }: ItemFormProps) {
   }
 
   return (
+    <>
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
       {formError ? <FormMessage tone="error">{formError}</FormMessage> : null}
 
@@ -283,7 +313,7 @@ export function ItemForm({ item }: ItemFormProps) {
         {previewSrc ? (
           <div className="mt-3">
             <div className="relative overflow-hidden rounded-2xl bg-secondary">
-              {/* Local data URL preview of the picked photo. */}
+              {/* Local data URL preview of the picked or captured photo. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={previewSrc} alt="Item photo preview" className="aspect-[4/3] w-full object-cover" />
               {imageBusy ? (
@@ -306,10 +336,21 @@ export function ItemForm({ item }: ItemFormProps) {
                 />
               </label>
               <Button
+                ref={cameraButtonRef}
+                type="button"
+                variant="outline"
+                onClick={handleCameraOpen}
+                disabled={imageBusy || pending}
+                className="h-10 rounded-xl border-border bg-card px-4 text-sm font-bold text-foreground hover:bg-muted"
+              >
+                <Camera className="size-4" aria-hidden />
+                Capture with Camera
+              </Button>
+              <Button
                 type="button"
                 variant="ghost"
                 onClick={handleRemovePhoto}
-                disabled={imageBusy}
+                disabled={imageBusy || pending}
                 className="h-10 rounded-xl px-4 text-sm font-bold text-destructive hover:bg-destructive/10"
               >
                 <Trash2 className="size-4" aria-hidden />
@@ -318,15 +359,7 @@ export function ItemForm({ item }: ItemFormProps) {
             </div>
           </div>
         ) : (
-          <label className="mt-3 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-primary/35 bg-secondary/50 px-4 py-8 text-center transition-colors hover:bg-secondary focus-within:ring-4 focus-within:ring-primary/20">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept={IMAGE_ACCEPT}
-              onChange={(event) => void handleFileChange(event)}
-              aria-label="Add item photo"
-              className="sr-only"
-            />
+          <div className="mt-3 flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-primary/35 bg-secondary/50 px-4 py-7 text-center">
             <span className="grid size-12 place-items-center rounded-2xl bg-card text-primary shadow-soft">
               {imageBusy ? (
                 <Loader2 className="size-5 animate-spin" aria-hidden />
@@ -336,9 +369,45 @@ export function ItemForm({ item }: ItemFormProps) {
             </span>
             <span className="text-sm font-bold text-foreground">Add a photo</span>
             <span className="max-w-xs text-xs leading-relaxed text-muted-foreground">
-              Optional, but a photo makes finding it much faster. JPG, PNG, WEBP or GIF.
+              Optional, but a photo makes finding it much faster. Capture one now or pick from your gallery — JPG, PNG,
+              WEBP or GIF.
             </span>
-          </label>
+            <div className="mt-2 flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+              <Button
+                ref={cameraButtonRef}
+                type="button"
+                onClick={handleCameraOpen}
+                disabled={imageBusy || pending}
+                className="h-11 rounded-xl px-5 text-sm font-bold"
+              >
+                <Camera className="size-4" aria-hidden />
+                Capture with Camera
+              </Button>
+              <label
+                className={cn(
+                  'inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-card px-5 text-sm font-bold text-foreground transition-colors hover:bg-muted focus-within:ring-4 focus-within:ring-primary/20',
+                  (imageBusy || pending) && 'pointer-events-none opacity-50',
+                )}
+              >
+                <ImagePlus className="size-4" aria-hidden />
+                Choose from gallery
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept={IMAGE_ACCEPT}
+                  onChange={(event) => void handleFileChange(event)}
+                  aria-label="Add item photo"
+                  disabled={imageBusy || pending}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+            {imageBusy ? (
+              <p role="status" className="text-xs font-semibold text-muted-foreground">
+                Processing photo…
+              </p>
+            ) : null}
+          </div>
         )}
 
         {imageError ? (
@@ -562,5 +631,13 @@ export function ItemForm({ item }: ItemFormProps) {
         ) : null}
       </p>
     </form>
+    {cameraOpen ? (
+      <CameraCapture
+        onClose={handleCameraClose}
+        onConfirm={(file) => void handleCameraConfirm(file)}
+        onChooseGallery={handleChooseGalleryFromCamera}
+      />
+    ) : null}
+    </>
   )
 }

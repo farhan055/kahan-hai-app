@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kahan-hai-v2'
+const CACHE_NAME = 'kahan-hai-v4'
 const PRECACHE_URLS = [
   '/offline',
   '/manifest.webmanifest',
@@ -24,6 +24,19 @@ self.addEventListener('activate', (event) => {
       .keys()
       .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
+  )
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ('focus' in client) return client.focus()
+      }
+      if (self.clients.openWindow) return self.clients.openWindow('/notifications')
+      return undefined
+    }),
   )
 })
 
@@ -64,11 +77,8 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  if (
-    url.pathname.startsWith('/_next/static/') ||
-    url.pathname.startsWith('/icons/') ||
-    url.pathname.startsWith('/images/')
-  ) {
+  // Next.js build chunks are content-hashed, so a new deploy always uses new URLs.
+  if (url.pathname.startsWith('/_next/static/')) {
     event.respondWith(
       caches.match(request).then(
         (cached) =>
@@ -78,6 +88,20 @@ self.addEventListener('fetch', (event) => {
             return response
           }),
       ),
+    )
+    return
+  }
+
+  // Public images and icons keep stable URLs across deploys, so always try the
+  // network first and fall back to the cache only when the device is offline.
+  if (url.pathname.startsWith('/icons/') || url.pathname.startsWith('/images/')) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          putInCache(request, response)
+          return response
+        })
+        .catch(async () => (await caches.match(request)) || Response.error()),
     )
   }
 })

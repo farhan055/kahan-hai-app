@@ -1,6 +1,7 @@
 import { publicPageMetadata } from '@/lib/seo'
 import {
   Baby,
+  BellRing,
   BookOpen,
   Camera,
   ClipboardList,
@@ -8,6 +9,7 @@ import {
   RefreshCw,
   Server,
   ShieldCheck,
+  SlidersHorizontal,
   Smartphone,
   Trash2,
   UserCheck,
@@ -17,11 +19,11 @@ import { LegalPage, type LegalSection } from '@/components/legal/legal-page'
 
 export const metadata = publicPageMetadata(
   'Privacy Policy',
-  'How Kahan Hai? handles guest data stored on your device and registered-user information stored through Supabase.',
+  'How Kahan Hai? handles guest data stored on your device, registered-user information stored through Supabase, camera capture, browser permissions and the emails we send.',
   '/privacy-policy',
 )
 
-const UPDATED = '22 December 2026'
+const UPDATED = '24 December 2026'
 
 const SECTIONS: LegalSection[] = [
   {
@@ -32,8 +34,10 @@ const SECTIONS: LegalSection[] = [
       <>
         <p>
           Kahan Hai? is a household item finder. You save what an item is, where it is kept and, optionally, a photo
-          of it, so you can search for it later. This Privacy Policy explains what information Kahan Hai? handles when
-          you use the web app or its installable progressive web app (PWA), and how that information is stored.
+          of it, so you can search for it later. Photos can be picked from your gallery or captured with your device
+          camera. This Privacy Policy explains what information Kahan Hai? handles when you use the web app or its
+          installable progressive web app (PWA), which browser permissions the app can ask for, and how that
+          information is stored.
         </p>
         <p>
           By using Kahan Hai?, you acknowledge the practices described here. If you do not agree with this policy,
@@ -57,10 +61,22 @@ const SECTIONS: LegalSection[] = [
           </li>
           <li>
             <strong>Item details you enter:</strong> item name, category, room, storage location, exact storage
-            location, notes, favourite status, an optional photo, and creation and update timestamps.
+            location, notes, favourite status, an optional photo (chosen from your gallery or captured with your
+            camera), and creation and update timestamps.
           </li>
           <li>
             <strong>Names you create:</strong> custom categories, rooms and storage locations.
+          </li>
+          <li>
+            <strong>Notification choices and email delivery records:</strong> which email categories you have switched
+            on or off, and a log of the emails the service sends — recipient email address, email type, subject,
+            delivery status, attempt count, error message and timestamps. The log is stored in Supabase and can only be
+            read by our server and authorised administrators; it is never shown publicly.
+          </li>
+          <li>
+            <strong>Permission status:</strong> camera and notification permissions belong to your browser. The app
+            checks whether the relevant permission is granted, denied or not yet decided so it can show the right
+            message or fallback, but it cannot see your permissions for other sites or features.
           </li>
           <li>
             <strong>Technical data needed to run the service:</strong> session cookies used by Supabase Auth, local
@@ -91,9 +107,9 @@ const SECTIONS: LegalSection[] = [
         </p>
         <ul>
           <li>
-            Your items, photos and custom categories, rooms and locations are stored only in this browser using
-            IndexedDB (database name <strong>kahan-hai-guest</strong>). They are not sent to Kahan Hai? servers or to
-            Supabase.
+            Your items, photos (including photos taken with the camera), and custom categories, rooms and locations are
+            stored only in this browser using IndexedDB (database name <strong>kahan-hai-guest</strong>). They are not
+            sent to Kahan Hai? servers or to Supabase.
           </li>
           <li>
             A small cookie (<strong>kh_guest</strong>) and a localStorage flag remember that guest mode is switched
@@ -131,11 +147,11 @@ const SECTIONS: LegalSection[] = [
           identify your account. We never receive your Google password.
         </p>
         <p>
-          Your items, categories, rooms, storage locations and profile are stored in Supabase&apos;s hosted Postgres
-          database and associated with your user account. Requests are made using your authenticated session, and
-          Supabase Row Level Security policies restrict every row to the user who owns it. A per-account copy is also
-          cached in your browser&apos;s IndexedDB (database names begin with <strong>kahan-hai-user-</strong>) so the
-          app can work offline and sync queued changes when you reconnect.
+          Your items, categories, rooms, storage locations, profile and email notification preferences are stored in
+          Supabase&apos;s hosted Postgres database and associated with your user account. Requests are made using your
+          authenticated session, and Supabase Row Level Security policies restrict each row to the user who owns it.
+          A per-account copy is also cached in your browser&apos;s IndexedDB (database names begin with{' '}
+          <strong>kahan-hai-user-</strong>) so the app can work offline and sync queued changes when you reconnect.
         </p>
         <p>You are responsible for keeping your password confidential and for activity under your account.</p>
       </>
@@ -143,13 +159,30 @@ const SECTIONS: LegalSection[] = [
   },
   {
     id: 'photographs',
-    title: 'Item photographs and storage',
+    title: 'Item photos, gallery uploads and camera capture',
     icon: Camera,
     body: (
       <>
         <p>
-          Photos are optional. When you pick a photo, Kahan Hai? compresses it in your browser before saving. In guest
-          mode the photo stays on your device as part of your local data.
+          Photos are optional. You can add one in two ways, and both use the same processing and storage described
+          below:
+        </p>
+        <ul>
+          <li>
+            <strong>Choose from gallery</strong> opens your browser&apos;s own file picker. Kahan Hai? only receives
+            the single photo you select; it does not get access to your photo library, folders or other files.
+          </li>
+          <li>
+            <strong>Capture with Camera</strong> asks your browser for camera permission only when you choose it. If
+            you allow access, the camera stream is shown live inside the app so you can take a photo, preview it,
+            retake it or cancel. Kahan Hai? requests video only — never microphone audio — and the camera stops as soon
+            as you close the capture window or confirm a photo. Nothing is recorded, saved or uploaded while the live
+            preview is open.
+          </li>
+        </ul>
+        <p>
+          A confirmed photo is compressed in your browser before saving. In guest mode the photo stays on your device
+          as part of your local data.
         </p>
         <p>
           For registered users, photos are uploaded to a Supabase Storage bucket called{' '}
@@ -158,15 +191,100 @@ const SECTIONS: LegalSection[] = [
           when needed; a local copy may be cached on your device for offline viewing.
         </p>
         <p>
-          Removing a photo or deleting an item removes the associated stored file during sync. Please only upload
-          photos you have the right to use, and avoid photographing sensitive documents unless you need to.
+          Removing a photo or deleting an item removes the associated stored file during sync. Please only upload or
+          capture photos you have the right to use, and avoid photographing sensitive documents unless you need to.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'permissions',
+    title: 'Device and browser permissions',
+    icon: SlidersHorizontal,
+    body: (
+      <>
+        <p>
+          Kahan Hai? asks for a browser permission only at the moment you use the feature that needs it. It never
+          requests camera or notification permission when the app loads.
+        </p>
+        <ul>
+          <li>
+            <strong>Camera:</strong> requested only when you tap Capture with Camera. If you deny permission or close
+            the prompt, the app explains what happened and you can still add a photo with Choose from gallery. You can
+            change or revoke camera access at any time in your browser&apos;s site settings.
+          </li>
+          <li>
+            <strong>Photos and files:</strong> handled by your browser&apos;s native file picker. The app does not
+            request a separate permission to read your photo library or device storage.
+          </li>
+          <li>
+            <strong>Notifications:</strong> never requested automatically. The app asks only if you press “Turn on
+            browser alerts” on the Notifications page. If you allow it, your browser records the permission and the app
+            shows a confirmation alert; if you deny or dismiss the prompt, the app tells you how to allow alerts later
+            and email notifications keep working. If your browser or device does not support browser alerts, or the
+            page is not on a secure connection, the app says alerts are unavailable on that device.
+          </li>
+          <li>
+            <strong>Microphone, location, contacts and other permissions:</strong> not requested or used by Kahan Hai?.
+          </li>
+        </ul>
+        <p>
+          Camera and notification permissions are held by your browser and device, not by Kahan Hai?. You can review
+          or revoke them at any time in your browser&apos;s site settings. Revoking camera access does not delete
+          photos that were already saved, and changing a permission does not affect items you have already stored.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'emails-and-notifications',
+    title: 'Emails and notifications',
+    icon: BellRing,
+    body: (
+      <>
+        <p>
+          Kahan Hai? uses Google&apos;s Gmail SMTP service to deliver emails from two addresses: a no-reply address for
+          account and update emails, and a support address for support replies and account security links.
+        </p>
+        <ul>
+          <li>
+            <strong>Account emails:</strong> a welcome message when you create an account, an email confirmation link
+            if verification is needed, and a password reset link when you request one. These are always sent because
+            they are part of running your account.
+          </li>
+          <li>
+            <strong>Privacy Policy and Terms of Service updates:</strong> sent to registered users when a new version
+            is published, unless you switch that category off. Each email explains what changed and links to the
+            updated document.
+          </li>
+          <li>
+            <strong>Product updates:</strong> occasional announcements about new features and tips, unless you switch
+            them off.
+          </li>
+          <li>
+            <strong>Support emails:</strong> an acknowledgement when you contact support and replies from our support
+            address. Test emails are sent only to administrators.
+          </li>
+        </ul>
+        <p>
+          You can change which notification emails you receive at any time on the Notifications page. All three
+          categories are on by default. When an update is published, emails are queued in safe batches, each
+          registered user receives at most one copy of a given version, and delivery status and errors are recorded in
+          the email log so administrators can retry failures. Your email address is never exposed publicly or shared
+          for advertising.
+        </p>
+        <p>
+          Browser alerts are separate from email. They are enabled only when you explicitly turn them on in your
+          notification settings, as described in the permissions section above. At the moment the app uses that
+          permission to show a confirmation alert when you turn alerts on and a test alert you request; it does not
+          send marketing alerts. You can block browser alerts at any time in your browser&apos;s site settings.
         </p>
       </>
     ),
   },
   {
     id: 'supabase-and-infrastructure',
-    title: 'Supabase and third-party infrastructure',
+    title: 'Supabase, Google and other infrastructure',
     icon: Server,
     body: (
       <>
@@ -174,6 +292,10 @@ const SECTIONS: LegalSection[] = [
         <ul>
           <li>
             <strong>Supabase</strong> provides authentication, the Postgres database and file storage.
+          </li>
+          <li>
+            <strong>Google</strong> provides Gmail SMTP delivery for our no-reply and support emails, and Sign in with
+            Google when you choose it.
           </li>
           <li>
             <strong>Vercel</strong> hosts and serves the web application and, in production, provides aggregated
@@ -185,6 +307,10 @@ const SECTIONS: LegalSection[] = [
           centres outside your country. Their own privacy practices also apply; you can read more in{' '}
           <a href="https://supabase.com/privacy" target="_blank" rel="noopener noreferrer">
             Supabase&apos;s privacy policy
+          </a>
+          ,{' '}
+          <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">
+            Google&apos;s privacy policy
           </a>{' '}
           and{' '}
           <a href="https://vercel.com/legal/privacy-policy" target="_blank" rel="noopener noreferrer">
@@ -211,8 +337,12 @@ const SECTIONS: LegalSection[] = [
           </li>
           <li>Sign you in, keep your session active, and show your name and initials in the app.</li>
           <li>
-            Keep the service secure and working — for example, to diagnose sync errors, prevent abuse and maintain
-            reliability.
+            Send the emails you request or have not switched off — confirmations, password resets, support replies,
+            and Privacy Policy, Terms or product updates — and record whether each email was delivered.
+          </li>
+          <li>
+            Keep the service secure and working — for example, to diagnose sync or delivery errors, prevent abuse and
+            maintain reliability.
           </li>
           <li>Respond to requests about your data and meet legal obligations.</li>
         </ul>
@@ -234,9 +364,16 @@ const SECTIONS: LegalSection[] = [
           <li>Authentication is handled by Supabase Auth, and passwords are stored in hashed form.</li>
           <li>
             Cloud data is transmitted over HTTPS, and Supabase Row Level Security policies restrict each item,
-            category, room, location and profile row to the authenticated user who owns it.
+            category, room, location, profile and notification-preference row to the authenticated user who owns it.
           </li>
           <li>Photos in cloud storage are shared through time-limited signed URLs.</li>
+          <li>
+            Live camera streams stay on your device, are never uploaded, and stop when you close the capture window.
+          </li>
+          <li>
+            Email delivery logs are kept in Supabase with Row Level Security enabled and no public access policies, so
+            they can only be read by the server and the authenticated admin console — never by other users.
+          </li>
           <li>Local device data is protected by your own browser and device security.</li>
         </ul>
         <p>
@@ -264,6 +401,13 @@ const SECTIONS: LegalSection[] = [
           on your device and are outside our control.
         </p>
         <p>
+          Email delivery records are kept while needed to avoid duplicate sends and to troubleshoot delivery. Your
+          notification preferences are deleted with your account, and delivery logs linked to your account are removed
+          at the same time except for anything we must keep to comply with the law or resolve a dispute. Camera and
+          notification permissions stay in your browser until you change them; deleting your account does not revoke
+          them.
+        </p>
+        <p>
           If you want your account and its cloud data deleted, contact us using the channel below. After we verify the
           request, we will delete the account and its associated records, except for anything we must keep to comply
           with the law or resolve a dispute.
@@ -283,9 +427,10 @@ const SECTIONS: LegalSection[] = [
         </p>
         <p>
           The app already gives you tools to view and edit items, export a JSON backup (including photos) from Settings
-          → Backup, delete records, and clear guest browser data. For account-level requests or anything the app does
-          not cover, contact us below. We may need to verify that a request comes from the account owner before acting
-          on it.
+          → Backup, delete records, clear guest browser data, switch notification emails on or off on the Notifications
+          page, and control camera or notification permissions in your browser settings. For account-level requests or
+          anything the app does not cover, contact us below. We may need to verify that a request comes from the
+          account owner before acting on it.
         </p>
       </>
     ),
@@ -309,13 +454,15 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          We may update this Privacy Policy as the app changes — for example, when new features or providers are added.
-          The “Last updated” date at the top shows when it was last revised.
+          We may update this Privacy Policy as the app changes — for example, when new features, browser permissions
+          or providers are added. The “Last updated” date at the top shows when it was last revised. This version was
+          updated on 24 December 2026 to cover camera capture, browser permissions and email notifications.
         </p>
         <p>
-          For significant changes, we will take reasonable steps to let you know, such as posting a notice in the app
-          or emailing registered users. Continuing to use Kahan Hai? after an update takes effect means you accept the
-          updated policy.
+          For significant changes, we prepare a notification email to registered users who have Privacy Policy updates
+          switched on that explains what changed and links to this page. Those emails are queued only when an
+          administrator publishes the update, and continuing to use Kahan Hai? after an update takes effect means you
+          accept the updated policy. You can manage Privacy Policy update emails on the Notifications page.
         </p>
       </>
     ),
@@ -347,9 +494,9 @@ export default function PrivacyPolicyPage() {
       kind="privacy"
       eyebrow="Legal · Privacy"
       title="Privacy Policy"
-      description="What Kahan Hai? stores on your device in guest mode, what is saved in Supabase when you create an account, and the choices you have."
+      description="What Kahan Hai? stores on your device in guest mode and in Supabase when you create an account, how camera access and uploaded photos work, which browser permissions the app can ask for, and the emails we send."
       updated={UPDATED}
-      note="Guest data stays in your browser. Registered-user records and photos are stored through Supabase. Kahan Hai? does not use end-to-end encryption."
+      note="Camera access is requested only when you choose Capture with Camera. Guest data stays in your browser. Registered-user records and photos are stored through Supabase, and Kahan Hai? does not use end-to-end encryption."
       sections={SECTIONS}
     />
   )

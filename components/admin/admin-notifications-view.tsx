@@ -8,12 +8,14 @@ import {
   BellRing,
   CheckCircle2,
   ExternalLink,
+  FileText,
   Loader2,
   MailCheck,
   RefreshCw,
   Send,
   ShieldAlert,
 } from 'lucide-react'
+import { PRIVACY_POLICY_UPDATE } from '@/lib/email/privacy-update'
 import { Button } from '@/components/ui/button'
 import { FormMessage } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -79,7 +81,7 @@ const DOC_TYPE_LABELS: Record<string, string> = {
 
 const PREVIEW_OPTIONS = [
   { value: 'welcome', label: 'Welcome email' },
-  { value: 'privacy_update', label: 'Privacy Policy update' },
+  { value: 'privacy_update', label: 'Privacy Policy update (prepared 24 Dec 2026)' },
   { value: 'terms_update', label: 'Terms of Service update' },
   { value: 'announcement', label: 'Product announcement' },
   { value: 'support_acknowledgement', label: 'Support auto-acknowledgement' },
@@ -145,6 +147,7 @@ export function AdminNotificationsView({ adminEmail, config, versions, logs, sta
 
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [publishing, setPublishing] = useState(false)
+  const [sendingTest, setSendingTest] = useState(false)
   const [publishMessage, setPublishMessage] = useState<ToneMessage>(null)
 
   const [previewKind, setPreviewKind] = useState('welcome')
@@ -182,23 +185,58 @@ export function AdminNotificationsView({ adminEmail, config, versions, logs, sta
     if (changes.some((line) => line.length < 3 || line.length > 300)) {
       return 'Each change line must be between 3 and 300 characters.'
     }
+    if (ctaLabel.trim().length > 40) return 'Button label must be 40 characters or fewer.'
+    const url = ctaUrl.trim()
+    if (url && !url.startsWith('/') && !/^https?:\/\//i.test(url)) {
+      return 'Button link must start with / or http(s)://.'
+    }
     if (!isAnnouncement) {
       if (changes.length === 0) return 'Add at least one line describing what changed.'
       if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)) return 'Choose an effective date.'
-    } else {
-      if (body.trim().length > 4000) return 'Body must be 4000 characters or fewer.'
-      if (ctaLabel.trim().length > 40) return 'Button label must be 40 characters or fewer.'
-      const url = ctaUrl.trim()
-      if (url && !url.startsWith('/') && !/^https?:\/\//i.test(url)) {
-        return 'Button link must start with / or http(s)://.'
-      }
+    } else if (body.trim().length > 4000) {
+      return 'Body must be 4000 characters or fewer.'
     }
     return null
   }
 
+  function buildDraftPayload() {
+    return {
+      documentType: docType,
+      version: version.trim(),
+      title: title.trim(),
+      summary: summary.trim(),
+      changes: parsedChanges(),
+      changeLevel: isAnnouncement ? 'routine' : changeLevel,
+      effectiveDate: isAnnouncement ? todayIso() : effectiveDate,
+      body: isAnnouncement ? body.trim() : '',
+      ctaLabel: ctaLabel.trim(),
+      ctaUrl: ctaUrl.trim(),
+    }
+  }
+
+  function loadPreparedPrivacyUpdate() {
+    const prepared = PRIVACY_POLICY_UPDATE
+    setDocType(prepared.documentType)
+    setVersion(prepared.version)
+    setTitle(prepared.title)
+    setSummary(prepared.summary)
+    setChangesText(prepared.changes.join('\n'))
+    setChangeLevel(prepared.changeLevel)
+    setEffectiveDate(prepared.effectiveDate)
+    setBody('')
+    setCtaLabel(prepared.ctaLabel)
+    setCtaUrl(prepared.ctaUrl)
+    setPreviewKind('privacy_update')
+    setConfirmOpen(false)
+    setPublishMessage({
+      tone: 'info',
+      text: 'Prepared Privacy Policy update loaded for 24 December 2026. Preview it, send yourself a test copy, then review and publish when you are ready.',
+    })
+  }
+
   function handleReview(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (publishing) return
+    if (publishing || sendingTest) return
     setPublishMessage(null)
     const problem = validateForm()
     if (problem) {
@@ -207,6 +245,41 @@ export function AdminNotificationsView({ adminEmail, config, versions, logs, sta
       return
     }
     setConfirmOpen(true)
+  }
+
+  async function handleSendTestCopy() {
+    if (sendingTest || publishing) return
+    setPublishMessage(null)
+    const problem = validateForm()
+    if (problem) {
+      setPublishMessage({ tone: 'error', text: problem })
+      return
+    }
+
+    setSendingTest(true)
+    try {
+      const response = await fetch('/api/admin/notifications/test-update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildDraftPayload()),
+      })
+      const data = (await response.json().catch(() => null)) as
+        | { ok?: boolean; error?: string; recipient?: string }
+        | null
+
+      if (!response.ok || !data?.ok) {
+        setPublishMessage({ tone: 'error', text: data?.error ?? 'The test copy could not be sent.' })
+      } else {
+        setPublishMessage({
+          tone: 'success',
+          text: `Test copy sent to ${data.recipient ?? adminEmail}. No users were emailed. Check that inbox (and Spam) before publishing.`,
+        })
+      }
+      router.refresh()
+    } catch {
+      setPublishMessage({ tone: 'error', text: 'Could not reach the server to send the test copy.' })
+    }
+    setSendingTest(false)
   }
 
   async function handleConfirmPublish() {
@@ -218,24 +291,16 @@ export function AdminNotificationsView({ adminEmail, config, versions, logs, sta
       const response = await fetch('/api/admin/notifications/publish', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          documentType: docType,
-          version: version.trim(),
-          title: title.trim(),
-          summary: summary.trim(),
-          changes: parsedChanges(),
-          changeLevel: isAnnouncement ? 'routine' : changeLevel,
-          effectiveDate: isAnnouncement ? todayIso() : effectiveDate,
-          body: isAnnouncement ? body.trim() : '',
-          ctaLabel: isAnnouncement ? ctaLabel.trim() : '',
-          ctaUrl: isAnnouncement ? ctaUrl.trim() : '',
-        }),
+        body: JSON.stringify(buildDraftPayload()),
       })
       const data = (await response.json().catch(() => null)) as
         | {
             ok?: boolean
             error?: string
             queued?: number
+            sent?: number
+            failed?: number
+            remaining?: number
             skipped?: number
             unconfirmed?: number
             totalUsers?: number
@@ -249,14 +314,34 @@ export function AdminNotificationsView({ adminEmail, config, versions, logs, sta
         return
       }
 
-      const queued = data.queued ?? 0
       const skipped = data.skipped ?? 0
       const unconfirmed = data.unconfirmed ?? 0
-      const parts = [`Version ${version.trim()} published. Queued ${queued} email${queued === 1 ? '' : 's'}.`]
+      let sent = data.sent ?? 0
+      let failed = data.failed ?? 0
+      let remaining = data.remaining ?? 0
+
+      if (remaining > 0) {
+        setProcessing(true)
+        try {
+          const rest = await processQueueBatches(remaining)
+          sent += rest.sent
+          failed += rest.failed
+          remaining = rest.remaining
+        } catch {
+          // Publishing already succeeded; any unsent rows stay queued for a retry.
+        } finally {
+          setProcessing(false)
+        }
+      }
+
+      const parts = [
+        `Version ${version.trim()} published. ${sent} email${sent === 1 ? '' : 's'} sent automatically from ${config.supportEmail}.`,
+      ]
+      if (failed > 0) parts.push(`${failed} could not be delivered — check the delivery log below to retry.`)
+      if (remaining > 0) parts.push(`${remaining} still queued — use “Process pending queue” below to continue.`)
       if (skipped > 0) parts.push(`${skipped} user${skipped === 1 ? '' : 's'} skipped because notifications are off.`)
       if (unconfirmed > 0) parts.push(`${unconfirmed} unconfirmed account${unconfirmed === 1 ? '' : 's'} not emailed.`)
-      if (queued > 0) parts.push('Use “Process pending queue” below to send them.')
-      setPublishMessage({ tone: 'success', text: parts.join(' ') })
+      setPublishMessage({ tone: failed > 0 || remaining > 0 ? 'error' : 'success', text: parts.join(' ') })
 
       setVersion('')
       setTitle('')
@@ -276,47 +361,60 @@ export function AdminNotificationsView({ adminEmail, config, versions, logs, sta
     setPublishing(false)
   }
 
+  async function processQueueBatches(initialRemaining: number): Promise<{
+    sent: number
+    failed: number
+    remaining: number
+    failure: string | null
+  }> {
+    let totalSent = 0
+    let totalFailed = 0
+    let remaining = initialRemaining
+    let failure: string | null = null
+
+    for (let batch = 0; batch < 12 && remaining > 0; batch += 1) {
+      const response = await fetch('/api/admin/notifications/process', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ limit: 10 }),
+      })
+      const data = (await response.json().catch(() => null)) as
+        | { ok?: boolean; error?: string; processed?: number; sent?: number; failed?: number; remaining?: number }
+        | null
+
+      if (!response.ok || !data?.ok) {
+        failure = data?.error ?? 'The queue could not be processed.'
+        break
+      }
+
+      totalSent += data.sent ?? 0
+      totalFailed += data.failed ?? 0
+      remaining = data.remaining ?? 0
+
+      if ((data.processed ?? 0) === 0) break
+    }
+
+    return { sent: totalSent, failed: totalFailed, remaining, failure }
+  }
+
   async function handleProcessQueue() {
     if (processing) return
     setProcessing(true)
     setProcessMessage(null)
 
-    let totalSent = 0
-    let totalFailed = 0
-    let failure: string | null = null
-
     try {
-      for (let batch = 0; batch < 6; batch += 1) {
-        const response = await fetch('/api/admin/notifications/process', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ limit: 10 }),
-        })
-        const data = (await response.json().catch(() => null)) as
-          | { ok?: boolean; error?: string; processed?: number; sent?: number; failed?: number; remaining?: number }
-          | null
+      const result = await processQueueBatches(stats.pending)
 
-        if (!response.ok || !data?.ok) {
-          failure = data?.error ?? 'The queue could not be processed.'
-          break
-        }
-
-        totalSent += data.sent ?? 0
-        totalFailed += data.failed ?? 0
-
-        if (!data.remaining || (data.processed ?? 0) === 0) break
-      }
-
-      if (failure && totalSent === 0 && totalFailed === 0) {
-        setProcessMessage({ tone: 'error', text: failure })
+      if (result.failure && result.sent === 0 && result.failed === 0) {
+        setProcessMessage({ tone: 'error', text: result.failure })
       } else {
-        const summary = `Queue processed: ${totalSent} sent, ${totalFailed} failed.`
-        const extra = failure
-          ? ` ${failure}`
-          : totalFailed > 0
+        const summary = `Queue processed: ${result.sent} sent, ${result.failed} failed.`
+        const extra = result.failure
+          ? ` ${result.failure}`
+          : result.failed > 0
             ? ' Failed emails stay listed below so you can retry them.'
             : ''
-        setProcessMessage({ tone: failure || totalFailed > 0 ? 'error' : 'success', text: summary + extra })
+        setProcessMessage({ tone: result.failure || result.failed > 0 ? 'error' : 'success', text: summary + extra })
       }
       router.refresh()
     } catch {
@@ -434,7 +532,7 @@ export function AdminNotificationsView({ adminEmail, config, versions, logs, sta
               </p>
               <h2 className="mt-1 truncate text-base font-extrabold text-foreground">{config.noreplyEmail}</h2>
               <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
-                Sends welcome emails, policy updates, announcements, acknowledgements and tests.
+                Sends welcome emails, product announcements, acknowledgements and tests.
               </p>
             </div>
             <span
@@ -471,7 +569,7 @@ export function AdminNotificationsView({ adminEmail, config, versions, logs, sta
               </p>
               <h2 className="mt-1 truncate text-base font-extrabold text-foreground">{config.supportEmail}</h2>
               <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
-                Receives contact form submissions and sends the support reply-to address.
+                Receives contact form submissions, sends auth links, and sends Privacy Policy and Terms update emails.
               </p>
             </div>
             <span
@@ -507,9 +605,34 @@ export function AdminNotificationsView({ adminEmail, config, versions, logs, sta
             Publish an update
           </h2>
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-            Records a new version and queues one email per eligible user. Users with the matching notification type
-            switched off are skipped.
+            Records a new version and emails every eligible user from the support inbox right away. Users with the
+            matching notification type switched off are skipped. Use the test copy to check the design before you
+            publish.
           </p>
+
+          {docType === 'privacy_policy' ? (
+            <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-primary/20 bg-secondary/70 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="flex items-center gap-2 text-sm font-bold text-foreground">
+                  <FileText className="size-4 shrink-0 text-primary" aria-hidden />
+                  Prepared update · 24 December 2026
+                </p>
+                <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+                  Loads the Privacy Policy update email with the “View Updated Privacy Policy” button. Publishing sends
+                  it automatically from the support inbox; a test copy goes to you only.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={loadPreparedPrivacyUpdate}
+                disabled={publishing || sendingTest}
+                className="h-10 shrink-0 rounded-xl border-border bg-card px-4 text-sm font-bold text-foreground hover:bg-muted"
+              >
+                Load prepared update
+              </Button>
+            </div>
+          ) : null}
 
           <form onSubmit={handleReview} noValidate className="mt-5 flex flex-col gap-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -640,40 +763,45 @@ export function AdminNotificationsView({ adminEmail, config, versions, logs, sta
                     }}
                   />
                 </div>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="publish-cta-label" className="text-sm font-bold text-foreground">
-                      Button label <span className="font-medium text-muted-foreground">(optional)</span>
-                    </label>
-                    <Input
-                      id="publish-cta-label"
-                      placeholder="Open Kahan Hai?"
-                      value={ctaLabel}
-                      maxLength={40}
-                      onChange={(event) => {
-                        setCtaLabel(event.target.value)
-                        closeConfirmOnEdit()
-                      }}
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="publish-cta-url" className="text-sm font-bold text-foreground">
-                      Button link <span className="font-medium text-muted-foreground">(optional)</span>
-                    </label>
-                    <Input
-                      id="publish-cta-url"
-                      placeholder="/home or https://…"
-                      value={ctaUrl}
-                      maxLength={500}
-                      onChange={(event) => {
-                        setCtaUrl(event.target.value)
-                        closeConfirmOnEdit()
-                      }}
-                    />
-                  </div>
-                </div>
               </>
             ) : null}
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="publish-cta-label" className="text-sm font-bold text-foreground">
+                  Email button label <span className="font-medium text-muted-foreground">(optional)</span>
+                </label>
+                <Input
+                  id="publish-cta-label"
+                  placeholder={isAnnouncement ? 'Open Kahan Hai?' : 'View Updated Privacy Policy'}
+                  value={ctaLabel}
+                  maxLength={40}
+                  onChange={(event) => {
+                    setCtaLabel(event.target.value)
+                    closeConfirmOnEdit()
+                  }}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="publish-cta-url" className="text-sm font-bold text-foreground">
+                  Email button link <span className="font-medium text-muted-foreground">(optional)</span>
+                </label>
+                <Input
+                  id="publish-cta-url"
+                  placeholder={isAnnouncement ? '/home or https://…' : '/privacy-policy or https://…'}
+                  value={ctaUrl}
+                  maxLength={500}
+                  onChange={(event) => {
+                    setCtaUrl(event.target.value)
+                    closeConfirmOnEdit()
+                  }}
+                />
+              </div>
+            </div>
+            <p className="-mt-2 text-[13px] leading-snug text-muted-foreground">
+              Leave blank to use the default button for this email type. A link starting with / opens on the
+              app&apos;s own domain.
+            </p>
 
             <div className="flex flex-col gap-1.5">
               <label htmlFor="publish-changes" className="text-sm font-bold text-foreground">
@@ -700,9 +828,9 @@ export function AdminNotificationsView({ adminEmail, config, versions, logs, sta
               <p className="flex items-start gap-2 rounded-2xl bg-muted/70 px-4 py-3 text-[13px] leading-relaxed text-muted-foreground">
                 <AlertTriangle className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
                 <span>
-                  Publishing queues the email notification. Update the public{' '}
-                  {docType === 'privacy_policy' ? 'Privacy Policy' : 'Terms of Service'} page content separately before
-                  sending.
+                  Publishing sends the email notification automatically from{' '}
+                  <span className="font-bold text-foreground">{config.supportEmail}</span>. Update the public{' '}
+                  {docType === 'privacy_policy' ? 'Privacy Policy' : 'Terms of Service'} page content before publishing.
                 </span>
               </p>
             ) : null}
@@ -714,8 +842,9 @@ export function AdminNotificationsView({ adminEmail, config, versions, logs, sta
                 <p className="text-sm font-bold text-foreground">Confirm publish</p>
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   {isAnnouncement ? 'Announcement' : DOC_TYPE_LABELS[docType]} version{' '}
-                  <span className="font-bold text-foreground">{version.trim()}</span> will be recorded and queued for
-                  every eligible user. Emails are not sent until you process the queue.
+                  <span className="font-bold text-foreground">{version.trim()}</span> will be recorded and emailed
+                  automatically from <span className="font-bold text-foreground">{config.supportEmail}</span> to every
+                  eligible registered user.
                 </p>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <Button
@@ -727,12 +856,12 @@ export function AdminNotificationsView({ adminEmail, config, versions, logs, sta
                     {publishing ? (
                       <>
                         <Loader2 className="size-4 animate-spin" aria-hidden />
-                        Publishing…
+                        Publishing &amp; sending…
                       </>
                     ) : (
                       <>
                         <Send className="size-4" aria-hidden />
-                        Publish &amp; queue emails
+                        Publish &amp; send emails
                       </>
                     )}
                   </Button>
@@ -748,10 +877,30 @@ export function AdminNotificationsView({ adminEmail, config, versions, logs, sta
                 </div>
               </div>
             ) : (
-              <Button type="submit" disabled={publishing} className="h-12 w-full rounded-2xl text-[15px] font-bold">
-                <Send className="size-4" aria-hidden />
-                Review &amp; publish
-              </Button>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button
+                  type="submit"
+                  disabled={publishing || sendingTest}
+                  className="h-12 flex-1 rounded-2xl text-[15px] font-bold"
+                >
+                  <Send className="size-4" aria-hidden />
+                  Review &amp; publish
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void handleSendTestCopy()}
+                  disabled={sendingTest || publishing}
+                  className="h-12 flex-1 rounded-2xl border-border bg-card px-5 text-[15px] font-bold text-foreground hover:bg-muted"
+                >
+                  {sendingTest ? (
+                    <Loader2 className="size-4 animate-spin" aria-hidden />
+                  ) : (
+                    <MailCheck className="size-4" aria-hidden />
+                  )}
+                  {sendingTest ? 'Sending test…' : 'Send test copy to me'}
+                </Button>
+              </div>
             )}
           </form>
 
@@ -833,7 +982,7 @@ export function AdminNotificationsView({ adminEmail, config, versions, logs, sta
             </h2>
             <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
               {stats.pending > 0
-                ? `${stats.pending} email${stats.pending === 1 ? '' : 's'} waiting to be sent. Processing sends up to 60 per click, in batches of 10.`
+                ? `${stats.pending} email${stats.pending === 1 ? '' : 's'} waiting to be sent. Updates send automatically on publish; use Process pending queue to finish or retry leftovers.`
                 : 'No emails are waiting. Failed emails stay here so you can retry them safely.'}{' '}
               Showing the 50 most recent.
             </p>

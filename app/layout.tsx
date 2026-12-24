@@ -2,6 +2,7 @@ import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Inter } from 'next/font/google'
 import { ServiceWorkerRegister } from '@/components/pwa/service-worker-register'
+import { PressFeedback } from '@/components/ui/press-feedback'
 import { HOME_DESCRIPTION, HOME_TITLE, SITE_ORIGIN, SOCIAL_IMAGE } from '@/lib/seo'
 import './globals.css'
 
@@ -69,6 +70,7 @@ export default function RootLayout({
     <html lang="en" className={`${inter.variable} bg-background`}>
       <body className="min-h-dvh bg-background font-sans text-foreground antialiased">
         {children}
+        <PressFeedback />
         <ServiceWorkerRegister />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>

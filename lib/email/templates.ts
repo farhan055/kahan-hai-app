@@ -1,3 +1,4 @@
+import { PRIVACY_POLICY_UPDATE } from './privacy-update'
 import { SUPPORT_CATEGORY_LABELS, type EmailConfig, type EmailData, type EmailKind, type RenderedEmail, type SupportCategory, type TransportName } from './types'
 
 const FONT = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
@@ -326,23 +327,37 @@ function renderLegalUpdate(kind: 'privacy_update' | 'terms_update', data: EmailD
   const summary = asText(data.summary).trim()
   const changes = asList(data.changes)
   const material = data.changeLevel === 'material'
-  const effectiveDate = formatLongDate(data.effectiveDate) || 'the effective date'
+  const testMode = data.testMode === true
+  const dateLabel = isPrivacy ? 'Updated' : 'Effective'
+  const dateText = formatLongDate(data.effectiveDate) || 'the effective date'
   const firstName = sanitizeHeaderText(data.firstName, 60)
   const name = firstName || 'there'
-  const subject = `${material ? 'Important: ' : ''}${docName} updated — Version ${version}`
-  const preheader = (summary || `${docName} version ${version} takes effect on ${effectiveDate}.`).slice(0, 160)
+  const ctaLabel =
+    sanitizeHeaderText(data.ctaLabel, 60) || (isPrivacy ? 'View Updated Privacy Policy' : `Read the updated ${docName}`)
+  const ctaHref = safeHref(data.ctaUrl, config.appUrl, pagePath)
+  const subjectBase = `${material ? 'Important: ' : ''}${docName} updated — Version ${version}`
+  const subject = testMode ? `[Test] ${subjectBase}` : subjectBase
+  const preheader = (summary || `${docName} version ${version} takes effect on ${dateText}.`).slice(0, 160)
 
   const bodyHtml = `
+    ${
+      testMode
+        ? callout(
+            `<strong style="color:${COLOR.ink};">Test copy only.</strong> This email was sent to an administrator for review. No users received it.`,
+            'warn',
+          )
+        : ''
+    }
     ${summary ? `<p style="margin:0 0 14px 0;">${escapeHtml(summary)}</p>` : ''}
     ${detailRows([
       { label: 'Version', valueHtml: escapeHtml(version) },
-      { label: 'Effective', valueHtml: escapeHtml(effectiveDate) },
+      { label: dateLabel, valueHtml: escapeHtml(dateText) },
     ])}
     ${changes.length > 0 ? `<p style="margin:0 0 10px 0;font-size:13px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;color:${COLOR.ink};">What changed</p>${bulletList(changes)}` : ''}
     ${
       material
         ? callout(
-            `<strong style="color:${COLOR.ink};">Please review these changes carefully.</strong> By continuing to use Kahan Hai? on or after ${escapeHtml(effectiveDate)}, you agree to the updated ${escapeHtml(docName)}. If you do not agree, you can stop using the service and delete your account.`,
+            `<strong style="color:${COLOR.ink};">Please review these changes carefully.</strong> By continuing to use Kahan Hai? on or after ${escapeHtml(dateText)}, you agree to the updated ${escapeHtml(docName)}. If you do not agree, you can stop using the service and delete your account.`,
             'warn',
           )
         : callout(`<strong style="color:${COLOR.ink};">No action needed.</strong> We&apos;re sharing this update to keep things transparent.`)
@@ -350,33 +365,34 @@ function renderLegalUpdate(kind: 'privacy_update' | 'terms_update', data: EmailD
 
   const html = layout({
     config,
-    senderEmail: config.noreplyEmail,
+    senderEmail: config.supportEmail,
     subject,
     preheader,
-    eyebrow: `Legal update · Version ${version}`,
+    eyebrow: testMode ? `Test copy · Version ${version}` : `Legal update · Version ${version}`,
     heading: material ? `Important changes to our ${docName}` : `${docName} updated`,
-    introHtml: `<p style="margin:0 0 14px 0;">Hi ${escapeHtml(name)},</p><p style="margin:0 0 14px 0;">We&apos;ve updated our ${escapeHtml(docName)}${summary ? '.' : ''}</p>`,
+    introHtml: `<p style="margin:0 0 14px 0;">Hi ${escapeHtml(name)},</p><p style="margin:0 0 14px 0;">We&apos;ve updated our ${escapeHtml(docName)}${isPrivacy ? ` — last updated ${escapeHtml(dateText)}` : ''}${summary ? '.' : ''}</p>`,
     bodyHtml,
-    cta: { href: `${config.appUrl}${pagePath}`, label: `Read the updated ${docName}` },
+    cta: { href: ctaHref, label: ctaLabel },
     preferencesUrl: `${config.appUrl}/notifications`,
     prefsNote: `You're receiving this because you have a Kahan Hai? account. You can turn ${isPrivacy ? 'privacy policy' : 'terms'} updates off in your notification preferences.`,
   })
 
   const text = [
+    ...(testMode ? ['Test copy only — this email was sent to an administrator. No users received it.', ''] : []),
     `Hi ${name},`,
     '',
     `${docName} updated — Version ${version}`,
-    `Effective: ${effectiveDate}`,
+    `${dateLabel}: ${dateText}`,
     '',
     summary,
     ...(changes.length > 0 ? ['', 'What changed:', ...changes.map((item) => `- ${item}`)] : []),
     '',
     material
-      ? `Please review these changes carefully. By continuing to use Kahan Hai? on or after ${effectiveDate}, you agree to the updated ${docName}.`
+      ? `Please review these changes carefully. By continuing to use Kahan Hai? on or after ${dateText}, you agree to the updated ${docName}.`
       : 'No action needed. We are sharing this update to keep things transparent.',
     '',
-    `Read the updated ${docName}:`,
-    `${config.appUrl}${pagePath}`,
+    `${ctaLabel}:`,
+    ctaHref,
     ...textFooter(config, { preferences: true }),
   ].join('\n')
 
@@ -392,9 +408,19 @@ function renderAnnouncement(data: EmailData, config: EmailConfig): RenderedEmail
   const name = firstName || 'there'
   const ctaLabel = sanitizeHeaderText(data.ctaLabel, 40)
   const ctaHref = data.ctaUrl ? safeHref(data.ctaUrl, config.appUrl, '/home') : `${config.appUrl}/home`
+  const testMode = data.testMode === true
+  const subject = testMode ? `[Test] ${title}` : title
   const preheader = (summary || title).slice(0, 160)
 
   const bodyHtml = `
+    ${
+      testMode
+        ? callout(
+            `<strong style="color:${COLOR.ink};">Test copy only.</strong> This email was sent to an administrator for review. No users received it.`,
+            'warn',
+          )
+        : ''
+    }
     ${body ? paragraphs(body) : ''}
     ${highlights.length > 0 ? `<p style="margin:4px 0 10px 0;font-size:13px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;color:${COLOR.ink};">Highlights</p>${bulletList(highlights)}` : ''}
     <p style="margin:0 0 4px 0;">Thanks for using Kahan Hai? — ghar ki har cheez, ek jagah.</p>`
@@ -402,9 +428,9 @@ function renderAnnouncement(data: EmailData, config: EmailConfig): RenderedEmail
   const html = layout({
     config,
     senderEmail: config.noreplyEmail,
-    subject: title,
+    subject,
     preheader,
-    eyebrow: "What's new",
+    eyebrow: testMode ? 'Test copy' : "What's new",
     heading: title,
     introHtml: `<p style="margin:0 0 14px 0;">Hi ${escapeHtml(name)},</p>${summary ? `<p style="margin:0 0 14px 0;">${escapeHtml(summary)}</p>` : ''}`,
     bodyHtml,
@@ -414,6 +440,7 @@ function renderAnnouncement(data: EmailData, config: EmailConfig): RenderedEmail
   })
 
   const text = [
+    ...(testMode ? ['Test copy only — this email was sent to an administrator. No users received it.', ''] : []),
     `Hi ${name},`,
     '',
     title,
@@ -427,7 +454,7 @@ function renderAnnouncement(data: EmailData, config: EmailConfig): RenderedEmail
     ...textFooter(config, { preferences: true }),
   ].join('\n')
 
-  return { subject: title, html, text }
+  return { subject, html, text }
 }
 
 function categoryLabel(value: unknown): string {
@@ -748,16 +775,14 @@ export function buildPreviewData(kind: EmailKind): EmailData {
     case 'privacy_update':
       return {
         firstName: 'Ali',
-        version: '2.0',
-        summary:
-          'We added plain-language details about what is stored in guest mode on your device, how cloud backup works, and the emails we send for account and policy updates.',
-        changes: [
-          'Added a clear breakdown of guest mode versus cloud sync data.',
-          'Documented the new account, policy-update and product-update email types.',
-          'Clarified how long support messages are kept and who can read them.',
-        ],
-        changeLevel: 'material',
-        effectiveDate: today,
+        version: PRIVACY_POLICY_UPDATE.version,
+        title: PRIVACY_POLICY_UPDATE.title,
+        summary: PRIVACY_POLICY_UPDATE.summary,
+        changes: [...PRIVACY_POLICY_UPDATE.changes],
+        changeLevel: PRIVACY_POLICY_UPDATE.changeLevel,
+        effectiveDate: PRIVACY_POLICY_UPDATE.effectiveDate,
+        ctaLabel: PRIVACY_POLICY_UPDATE.ctaLabel,
+        ctaUrl: PRIVACY_POLICY_UPDATE.ctaUrl,
       }
     case 'terms_update':
       return {
