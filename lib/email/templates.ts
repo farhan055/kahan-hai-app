@@ -365,7 +365,7 @@ function renderLegalUpdate(kind: 'privacy_update' | 'terms_update', data: EmailD
 
   const html = layout({
     config,
-    senderEmail: config.noreplyEmail,
+    senderEmail: config.supportEmail,
     subject,
     preheader,
     eyebrow: testMode ? `Test copy · Version ${version}` : `Legal update · Version ${version}`,

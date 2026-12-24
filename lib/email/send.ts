@@ -281,8 +281,43 @@ export type PublishInput = {
 }
 
 export type PublishResult =
-  | { ok: true; versionId: string; kind: EmailKind; queued: number; skipped: number; unconfirmed: number; totalUsers: number }
+  | {
+      ok: true
+      versionId: string
+      kind: EmailKind
+      transport: TransportName
+      queued: number
+      sent: number
+      failed: number
+      remaining: number
+      skipped: number
+      unconfirmed: number
+      totalUsers: number
+    }
   | { ok: false; error: string }
+
+// Sends queued rows right away in batches, staying inside the serverless time budget.
+// Anything still pending after the budget stays queued for the next delivery pass.
+async function deliverPendingQueue(queueSize: number): Promise<{ sent: number; failed: number; remaining: number }> {
+  const deadline = Date.now() + 40_000
+  let sent = 0
+  let failed = 0
+  let remaining = queueSize
+
+  while (remaining > 0 && Date.now() < deadline) {
+    const batch = await processEmailQueue(25)
+    if (!batch.ok) {
+      console.error('[v0] Automatic delivery stopped', batch.error)
+      break
+    }
+    sent += batch.sent
+    failed += batch.failed
+    remaining = batch.remaining
+    if (batch.processed === 0) break
+  }
+
+  return { sent, failed, remaining }
+}
 
 export async function publishNotification(input: PublishInput): Promise<PublishResult> {
   const admin = createAdminClient()
@@ -294,6 +329,8 @@ export async function publishNotification(input: PublishInput): Promise<PublishR
       : input.documentType === 'terms_of_service'
         ? 'terms_update'
         : 'announcement'
+
+  const transport: TransportName = input.documentType === 'announcement' ? 'noreply' : 'support'
 
   const prefColumn =
     input.documentType === 'privacy_policy'
@@ -326,6 +363,8 @@ export async function publishNotification(input: PublishInput): Promise<PublishR
   }
 
   const versionId = String(versionRow.id)
+
+  let queued = { count: 0, skipped: 0, unconfirmed: 0, totalUsers: 0 }
 
   try {
     const { users, unconfirmed } = await listConfirmedUsers(admin)
@@ -363,7 +402,7 @@ export async function publishNotification(input: PublishInput): Promise<PublishR
       dedupe_key: `${input.documentType}:${input.version}:${user.id}`,
       user_id: user.id,
       kind,
-      transport: 'noreply',
+      transport,
       to_email: user.email,
       reply_to: config.supportEmail,
       subject,
@@ -379,12 +418,30 @@ export async function publishNotification(input: PublishInput): Promise<PublishR
       if (insertError) throw new Error(insertError.message)
     }
 
-    return { ok: true, versionId, kind, queued: rows.length, skipped, unconfirmed, totalUsers: users.length }
+    queued = { count: rows.length, skipped, unconfirmed, totalUsers: users.length }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Could not queue notification emails.'
     console.error('[v0] Notification queueing failed, rolling back version row', message)
     await admin.from('notification_versions').delete().eq('id', versionId)
     return { ok: false, error: message }
+  }
+
+  // Delivery runs after the version is safely stored, so a mail failure never rolls
+  // back a published version; failed rows stay in the log for a retry.
+  const delivery = await deliverPendingQueue(queued.count)
+
+  return {
+    ok: true,
+    versionId,
+    kind,
+    transport,
+    queued: queued.count,
+    sent: delivery.sent,
+    failed: delivery.failed,
+    remaining: delivery.remaining,
+    skipped: queued.skipped,
+    unconfirmed: queued.unconfirmed,
+    totalUsers: queued.totalUsers,
   }
 }
 
@@ -429,7 +486,7 @@ export async function sendNotificationDraftTest(input: {
       dedupeKey: `test-update:${kind}:${randomUUID()}`,
       userId: null,
       kind,
-      transport: 'noreply',
+      transport: draft.documentType === 'announcement' ? 'noreply' : 'support',
       to: input.recipient,
       replyTo: config.supportEmail,
       metadata,
