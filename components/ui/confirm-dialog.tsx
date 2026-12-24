@@ -1,16 +1,18 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Loader2, TriangleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 type ConfirmDialogProps = {
   open: boolean
   title: string
-  description: string
+  description: ReactNode
   confirmLabel: string
   cancelLabel?: string
   pending?: boolean
+  confirmDisabled?: boolean
+  children?: ReactNode
   onConfirm: () => void
   onCancel: () => void
 }
@@ -22,6 +24,8 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = 'Cancel',
   pending = false,
+  confirmDisabled = false,
+  children,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -56,9 +60,11 @@ export function ConfirmDialog({
           <h2 id="confirm-dialog-title" className="mt-4 text-lg font-extrabold tracking-tight text-foreground text-balance">
             {title}
           </h2>
-          <p id="confirm-dialog-description" className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+          <p id="confirm-dialog-description" className="mt-1.5 break-words text-sm leading-relaxed text-muted-foreground">
             {description}
           </p>
+
+          {children}
 
           <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button
@@ -74,8 +80,8 @@ export function ConfirmDialog({
             <Button
               type="button"
               onClick={onConfirm}
-              disabled={pending}
-              className="h-11 rounded-xl bg-destructive px-4 text-sm font-bold text-destructive-foreground hover:bg-destructive/90"
+              disabled={pending || confirmDisabled}
+              className="h-11 rounded-xl bg-destructive px-4 text-sm font-bold text-destructive-foreground hover:bg-destructive/90 disabled:opacity-50"
             >
               {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
               {pending ? 'Deleting…' : confirmLabel}
