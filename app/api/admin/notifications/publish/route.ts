@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     body: isAnnouncement ? data.body : undefined,
     ctaLabel: data.ctaLabel || undefined,
     ctaUrl: data.ctaUrl || undefined,
-    publishedBy: admin.id,
+    publishedBy: null,
   })
 
   if (!result.ok) {
