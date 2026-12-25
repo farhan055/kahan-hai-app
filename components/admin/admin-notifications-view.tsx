@@ -1,8 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import useSWR from 'swr'
 import {
   AlertTriangle,
   BellRing,
@@ -24,6 +25,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { DOC_TYPE_LABELS, formatDate, formatDateTime } from '@/lib/admin/present'
 import { processQueueBatches } from '@/lib/admin/queue-client'
 import type { AdminEmailConfig, AdminVersionRow } from '@/lib/admin/types'
+import { emailKindForDocument } from '@/lib/email/draft-preview'
 import { PRIVACY_POLICY_UPDATE } from '@/lib/email/privacy-update'
 import type { TransportName } from '@/lib/email/types'
 import { cn } from '@/lib/utils'
@@ -98,6 +100,25 @@ function todayIso(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
+async function fetchPreviewHtml(payload: string): Promise<string> {
+  const response = await fetch('/api/admin/notifications/preview', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: payload,
+  })
+  if (!response.ok) throw new Error('Preview could not be rendered.')
+  return response.text()
+}
+
+function useDebouncedValue<T>(value: T, delayMs: number): T {
+  const [debounced, setDebounced] = useState(value)
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), delayMs)
+    return () => clearTimeout(timer)
+  }, [value, delayMs])
+  return debounced
+}
+
 export function AdminNotificationsView({ adminEmail, config, versions }: AdminNotificationsViewProps) {
   const router = useRouter()
 
@@ -118,13 +139,58 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
   const [sendingTest, setSendingTest] = useState(false)
   const [publishMessage, setPublishMessage] = useState<ToneMessage>(null)
 
-  const [previewKind, setPreviewKind] = useState('welcome')
+  const [previewKind, setPreviewKind] = useState<string>(() => emailKindForDocument('privacy_policy'))
+  const [previewTabBusy, setPreviewTabBusy] = useState(false)
+  const [previewTabError, setPreviewTabError] = useState<string | null>(null)
 
   const [testPending, setTestPending] = useState<TransportName | null>(null)
   const [testMessage, setTestMessage] = useState<ToneMessage>(null)
 
   const isAnnouncement = docType === 'announcement'
-  const previewUrl = `/api/admin/notifications/preview?kind=${previewKind}`
+  const draftPreviewKind = emailKindForDocument(docType)
+  const showsDraft = previewKind === draftPreviewKind
+
+  const previewDraftPayload = useMemo(
+    () => ({
+      documentType: docType,
+      sender,
+      version: version.trim(),
+      title: title.trim(),
+      summary: summary.trim(),
+      changes: changesText
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean),
+      changeLevel: isAnnouncement ? ('routine' as const) : changeLevel,
+      effectiveDate: isAnnouncement ? todayIso() : effectiveDate,
+      body: isAnnouncement ? body.trim() : '',
+      ctaLabel: ctaLabel.trim(),
+      ctaUrl: ctaUrl.trim(),
+    }),
+    [docType, sender, version, title, summary, changesText, isAnnouncement, changeLevel, effectiveDate, body, ctaLabel, ctaUrl],
+  )
+
+  const previewPayloadKey = useMemo(
+    () =>
+      JSON.stringify({
+        kind: previewKind,
+        ...(showsDraft ? { draft: previewDraftPayload } : {}),
+      }),
+    [previewKind, showsDraft, previewDraftPayload],
+  )
+  const debouncedPreviewKey = useDebouncedValue(previewPayloadKey, 350)
+
+  const {
+    data: previewHtml,
+    error: previewError,
+    isLoading: previewLoading,
+    isValidating: previewRefreshing,
+  } = useSWR(debouncedPreviewKey, fetchPreviewHtml, {
+    keepPreviousData: true,
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+    shouldRetryOnError: false,
+  })
 
   function senderDetails(value: TransportName) {
     const meta = SENDERS.find((entry) => entry.value === value) ?? SENDERS[0]
@@ -339,6 +405,35 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
     setPublishing(false)
   }
 
+  async function handleOpenPreview() {
+    if (previewTabBusy) return
+    setPreviewTabError(null)
+    setPreviewTabBusy(true)
+
+    // Opened synchronously on the click so pop-up blockers allow the new tab.
+    const tab = window.open('about:blank', '_blank')
+    if (tab) {
+      tab.document.title = 'Email preview'
+      tab.document.body.textContent = 'Rendering preview…'
+    }
+
+    try {
+      const html = await fetchPreviewHtml(previewPayloadKey)
+      if (!tab) {
+        setPreviewTabError('Allow pop-ups for this site to open the preview in a new tab.')
+        return
+      }
+      const blobUrl = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
+      tab.location.replace(blobUrl)
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000)
+    } catch {
+      tab?.close()
+      setPreviewTabError('The preview could not be opened. Please try again.')
+    } finally {
+      setPreviewTabBusy(false)
+    }
+  }
+
   async function handleTestEmail(transport: TransportName) {
     if (testPending) return
     setTestPending(transport)
@@ -443,6 +538,7 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
                     const nextDocType = event.target.value as DocumentType
                     setDocType(nextDocType)
                     setSender(defaultSenderFor(nextDocType))
+                    setPreviewKind(emailKindForDocument(nextDocType))
                     setConfirmOpen(false)
                     setPublishMessage(null)
                   }}
@@ -742,39 +838,78 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
                   Template preview
                 </h2>
                 <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                  Sample data rendered with the real email template.
+                  Updates live as you edit the draft. Other templates show sample data.
                 </p>
               </div>
-              <Link
-                href={previewUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-bold text-foreground hover:bg-muted"
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void handleOpenPreview()}
+                disabled={previewTabBusy}
+                className="h-9 shrink-0 rounded-xl border-border bg-card px-3 text-xs font-bold text-foreground hover:bg-muted"
               >
-                <ExternalLink className="size-3.5" aria-hidden />
-                New tab
-              </Link>
+                {previewTabBusy ? (
+                  <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                ) : (
+                  <ExternalLink className="size-3.5" aria-hidden />
+                )}
+                Open preview
+              </Button>
             </div>
 
             <div className="mt-4 flex flex-col gap-1.5">
               <label htmlFor="preview-kind" className="text-sm font-bold text-foreground">
                 Template
               </label>
-              <Select id="preview-kind" value={previewKind} onChange={(event) => setPreviewKind(event.target.value)}>
+              <Select
+                id="preview-kind"
+                value={previewKind}
+                onChange={(event) => {
+                  setPreviewKind(event.target.value)
+                  setPreviewTabError(null)
+                }}
+              >
                 {PREVIEW_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>
                 ))}
               </Select>
+              {!showsDraft ? (
+                <p className="text-[13px] leading-snug text-muted-foreground">
+                  This template uses sample data. Choose{' '}
+                  <span className="font-semibold text-foreground">
+                    {PREVIEW_OPTIONS.find((option) => option.value === draftPreviewKind)?.label}
+                  </span>{' '}
+                  to preview your current draft.
+                </p>
+              ) : null}
             </div>
 
-            <iframe
-              key={previewKind}
-              src={previewUrl}
-              title={`Email preview: ${PREVIEW_OPTIONS.find((option) => option.value === previewKind)?.label ?? previewKind}`}
-              className="mt-4 h-[420px] w-full rounded-2xl border border-border bg-muted sm:h-[520px]"
-            />
+            <div className="relative mt-4">
+              <iframe
+                srcDoc={previewHtml ?? ''}
+                title={`Email preview: ${PREVIEW_OPTIONS.find((option) => option.value === previewKind)?.label ?? previewKind}`}
+                className="h-[420px] w-full rounded-2xl border border-border bg-muted sm:h-[520px]"
+              />
+              {previewLoading || previewRefreshing ? (
+                <span className="pointer-events-none absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-bold text-muted-foreground shadow-sm">
+                  <Loader2 className="size-3 animate-spin" aria-hidden />
+                  Updating preview
+                </span>
+              ) : null}
+            </div>
+
+            {previewError ? (
+              <FormMessage tone="error" className="mt-3">
+                The live preview could not be rendered. Try switching the template or refreshing the page.
+              </FormMessage>
+            ) : null}
+            {previewTabError ? (
+              <FormMessage tone="error" className="mt-3">
+                {previewTabError}
+              </FormMessage>
+            ) : null}
           </section>
 
           <section aria-labelledby="accounts-title" className="rounded-3xl border border-border bg-card p-5 shadow-card sm:p-6">
