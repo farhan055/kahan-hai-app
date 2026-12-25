@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { Browser } from '@capacitor/browser'
+import { Capacitor } from '@capacitor/core'
 import { AlertCircle, Loader2 } from 'lucide-react'
 import { clearGuestMode } from '@/lib/auth/guest'
 import { AUTH_NEXT_COOKIE, authCallbackUrl, safeNextPath } from '@/lib/auth/redirect-url'
@@ -64,10 +66,12 @@ export function GoogleButton({ nextPath, context = 'login' }: GoogleButtonProps)
       }
 
       const supabase = createClient()
-      const { error: startError } = await supabase.auth.signInWithOAuth({
+      const isNative = Capacitor.isNativePlatform()
+      const { data, error: startError } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
           redirectTo: authCallbackUrl(),
+          skipBrowserRedirect: isNative,
           queryParams: { prompt: 'select_account' },
         },
       })
@@ -77,6 +81,12 @@ export function GoogleButton({ nextPath, context = 'login' }: GoogleButtonProps)
         setError(describeGoogleStartError(startError))
         setPending(false)
         return
+      }
+
+      if (isNative && data.url) {
+        await Browser.open({ url: data.url })
+      } else if (!isNative && data.url) {
+        window.location.assign(data.url)
       }
 
       clearGuestMode()
