@@ -22,7 +22,7 @@ export function HeroBanner() {
 
       <div
         aria-hidden
-        className="pointer-events-none absolute bottom-2 right-2 size-24 overflow-hidden rounded-full bg-background shadow-[0_16px_30px_-10px_rgb(4_22_92/0.5)] ring-4 ring-background/25 sm:bottom-4 sm:right-5 sm:size-32 lg:right-8 lg:size-44"
+        className="pointer-events-none absolute bottom-2 end-2 size-24 overflow-hidden rounded-full bg-background shadow-[0_16px_30px_-10px_rgb(4_22_92/0.5)] ring-4 ring-background/25 sm:bottom-4 sm:end-5 sm:size-32 lg:end-8 lg:size-44"
       >
         <Image
           src="/images/mascot-square.webp"

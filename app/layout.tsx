@@ -1,14 +1,23 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
-import { Inter } from 'next/font/google'
+import { cookies } from 'next/headers'
+import { Inter, Noto_Sans_Arabic } from 'next/font/google'
+import { LanguageProvider } from '@/components/i18n/language-provider'
 import { ServiceWorkerRegister } from '@/components/pwa/service-worker-register'
 import { PressFeedback } from '@/components/ui/press-feedback'
+import { LOCALE_COOKIE, localeDir, normalizeLocale } from '@/lib/i18n/locale'
 import { HOME_DESCRIPTION, HOME_TITLE, SITE_ORIGIN, SOCIAL_IMAGE } from '@/lib/seo'
 import './globals.css'
 
 const inter = Inter({
   subsets: ['latin'],
   variable: '--font-inter',
+  display: 'swap',
+})
+
+const urdu = Noto_Sans_Arabic({
+  subsets: ['arabic'],
+  variable: '--font-urdu-src',
   display: 'swap',
 })
 
@@ -61,18 +70,28 @@ export const viewport: Viewport = {
   themeColor: '#1769F5',
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const cookieStore = await cookies()
+  const locale = normalizeLocale(cookieStore.get(LOCALE_COOKIE)?.value)
+
   return (
-    <html lang="en" className={`${inter.variable} bg-background`}>
+    <html
+      lang={locale}
+      dir={localeDir(locale)}
+      data-locale={locale}
+      className={`${inter.variable} ${urdu.variable} bg-background`}
+    >
       <body className="min-h-dvh bg-background font-sans text-foreground antialiased">
-        {children}
-        <PressFeedback />
-        <ServiceWorkerRegister />
-        {process.env.NODE_ENV === 'production' && <Analytics />}
+        <LanguageProvider initialLocale={locale}>
+          {children}
+          <PressFeedback />
+          <ServiceWorkerRegister />
+          {process.env.NODE_ENV === 'production' && <Analytics />}
+        </LanguageProvider>
       </body>
     </html>
   )

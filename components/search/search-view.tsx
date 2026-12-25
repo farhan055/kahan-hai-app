@@ -93,7 +93,7 @@ export function SearchView() {
             Search your items
           </label>
           <Search
-            className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
+            className="pointer-events-none absolute start-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
             aria-hidden
           />
           <input
@@ -112,7 +112,7 @@ export function SearchView() {
               type="button"
               onClick={() => setQuery('')}
               aria-label="Clear search text"
-              className="absolute right-2.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="absolute end-2.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <X className="size-4" aria-hidden />
             </button>

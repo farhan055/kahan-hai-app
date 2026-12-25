@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Camera, CloudOff, ShieldCheck } from 'lucide-react'
 import { BrandLockup } from '@/components/brand/brand-lockup'
 import { SiteFooter } from '@/components/brand/site-footer'
+import { LanguageToggle } from '@/components/i18n/language-toggle'
 
 type AuthShellProps = {
   title: string
@@ -24,6 +25,10 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
         className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-gradient-to-b from-secondary via-secondary/70 to-transparent"
       />
 
+      <div className="absolute end-4 top-4 z-20 sm:end-6 sm:top-6">
+        <LanguageToggle />
+      </div>
+
       <div className="relative mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 py-6 sm:px-8 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] lg:items-center lg:gap-14 lg:py-10">
         <section className="hidden flex-col lg:flex">
           <BrandLockup href="/" />
@@ -41,7 +46,7 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
           <div className="relative mt-9 flex items-center gap-6 overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-primary-strong p-6 shadow-float">
             <div
               aria-hidden
-              className="pointer-events-none absolute -right-10 -top-14 size-48 rounded-full border-[18px] border-primary-foreground/10"
+              className="pointer-events-none absolute -end-10 -top-14 size-48 rounded-full border-[18px] border-primary-foreground/10"
             />
             <ul className="relative flex flex-col gap-3">
               {HIGHLIGHTS.map(({ icon: Icon, text }) => (

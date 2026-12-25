@@ -29,6 +29,7 @@ export async function POST(request: Request) {
 
   const result = await publishNotification({
     documentType: data.documentType,
+    sender: data.sender,
     version: data.version,
     title: data.title,
     summary: data.summary,

@@ -36,8 +36,10 @@ export type AdminEmailConfig = {
   appUrl: string
   noreplyEmail: string
   supportEmail: string
+  teamEmail: string
   noreplyConfigured: boolean
   supportConfigured: boolean
+  teamConfigured: boolean
 }
 
 export type AdminStats = {
