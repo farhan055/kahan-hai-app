@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { ArrowRight, UserPlus } from 'lucide-react'
 import { BrandLockup } from '@/components/brand/brand-lockup'
 import { SiteFooter } from '@/components/brand/site-footer'
+import { LanguageToggle } from '@/components/i18n/language-toggle'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -81,8 +82,9 @@ export function OnboardingFlow() {
       <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 pb-6 pt-5 sm:px-8 sm:pb-8 lg:px-12 lg:pt-8">
         <header className="flex items-center justify-between gap-4">
           <BrandLockup size="sm" taglineClassName="hidden lg:block" />
-          <div className="flex items-center gap-2 sm:gap-4">
-            <span className="text-sm font-semibold tabular-nums text-muted-foreground" aria-hidden>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <LanguageToggle />
+            <span dir="ltr" className="text-sm font-semibold tabular-nums text-muted-foreground" aria-hidden>
               {step + 1} / {STEPS.length}
             </span>
             {isLastStep ? null : (

@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 export const notificationDraftSchema = z.object({
   documentType: z.enum(['privacy_policy', 'terms_of_service', 'announcement']),
+  sender: z.enum(['noreply', 'support', 'team']).optional(),
   version: z
     .string()
     .trim()

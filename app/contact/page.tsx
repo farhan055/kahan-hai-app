@@ -3,6 +3,7 @@ import { Clock, LifeBuoy, Mail, ShieldCheck } from 'lucide-react'
 import { BrandLockup } from '@/components/brand/brand-lockup'
 import { SiteFooter } from '@/components/brand/site-footer'
 import { ContactForm } from '@/components/contact/contact-form'
+import { LanguageToggle } from '@/components/i18n/language-toggle'
 import { buttonVariants } from '@/components/ui/button'
 import { getSupportEmail } from '@/lib/email/config'
 import { createClient } from '@/lib/supabase/server'
@@ -57,6 +58,7 @@ export default async function ContactPage() {
                 Terms
               </Link>
             </nav>
+            <LanguageToggle />
             <Link href="/home" className={cn(buttonVariants(), 'h-10 rounded-xl px-4 text-sm font-bold')}>
               Open app
             </Link>

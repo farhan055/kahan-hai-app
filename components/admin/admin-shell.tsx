@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react'
 import { BrandLockup } from '@/components/brand/brand-lockup'
+import { LanguageToggle } from '@/components/i18n/language-toggle'
 import { cn } from '@/lib/utils'
 
 const NAV_ITEMS = [
@@ -149,6 +150,8 @@ export function AdminShell({ adminEmail, children }: AdminShellProps) {
           </span>
         </div>
 
+        <LanguageToggle className="justify-center self-start" />
+
         <Link
           href="/home"
           className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-bold text-foreground hover:bg-muted"
@@ -195,7 +198,7 @@ export function AdminShell({ adminEmail, children }: AdminShellProps) {
             role="dialog"
             aria-modal="true"
             aria-label="Admin navigation"
-            className="absolute inset-y-0 left-0 w-[min(20rem,88vw)] border-r border-border bg-card px-4 py-5 shadow-card"
+            className="absolute inset-y-0 start-0 w-[min(20rem,88vw)] border-r border-border bg-card px-4 py-5 shadow-card"
           >
             {sidebarContent}
           </div>
@@ -218,6 +221,7 @@ export function AdminShell({ adminEmail, children }: AdminShellProps) {
             <p className="truncate text-sm font-extrabold text-foreground">Admin console</p>
             <p className="truncate text-[11px] font-semibold text-muted-foreground">{adminEmail}</p>
           </div>
+          <LanguageToggle className="ml-auto" />
         </header>
 
         <main id="admin-content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 sm:py-7 lg:px-10 lg:py-8">

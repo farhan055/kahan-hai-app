@@ -25,6 +25,7 @@ import { DOC_TYPE_LABELS, formatDate, formatDateTime } from '@/lib/admin/present
 import { processQueueBatches } from '@/lib/admin/queue-client'
 import type { AdminEmailConfig, AdminVersionRow } from '@/lib/admin/types'
 import { PRIVACY_POLICY_UPDATE } from '@/lib/email/privacy-update'
+import type { TransportName } from '@/lib/email/types'
 import { cn } from '@/lib/utils'
 
 type AdminNotificationsViewProps = {
@@ -57,6 +58,42 @@ const PREVIEW_OPTIONS = [
 
 const MAX_CHANGES = 12
 
+type SenderMeta = {
+  value: TransportName
+  label: string
+  fromName: string
+  envVar: string
+  note: string
+}
+
+const SENDERS: SenderMeta[] = [
+  {
+    value: 'team',
+    label: 'Team Kahan Hai?',
+    fromName: 'Team Kahan Hai?',
+    envVar: 'TEAM_APP_PASSWORD',
+    note: 'New sender for product announcements and launch updates.',
+  },
+  {
+    value: 'noreply',
+    label: 'No-reply',
+    fromName: 'Kahan Hai? Team',
+    envVar: 'NOREPLY_APP_PASSWORD',
+    note: 'Welcome emails, announcements and tests.',
+  },
+  {
+    value: 'support',
+    label: 'Support',
+    fromName: 'Kahan Hai? Support',
+    envVar: 'SUPPORT_APP_PASSWORD',
+    note: 'Contact alerts, auth links and policy updates.',
+  },
+]
+
+function defaultSenderFor(docType: DocumentType): TransportName {
+  return docType === 'announcement' ? 'team' : 'support'
+}
+
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10)
 }
@@ -65,6 +102,7 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
   const router = useRouter()
 
   const [docType, setDocType] = useState<DocumentType>('privacy_policy')
+  const [sender, setSender] = useState<TransportName>(() => defaultSenderFor('privacy_policy'))
   const [version, setVersion] = useState('')
   const [title, setTitle] = useState('')
   const [summary, setSummary] = useState('')
@@ -82,11 +120,24 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
 
   const [previewKind, setPreviewKind] = useState('welcome')
 
-  const [testPending, setTestPending] = useState<'noreply' | 'support' | null>(null)
+  const [testPending, setTestPending] = useState<TransportName | null>(null)
   const [testMessage, setTestMessage] = useState<ToneMessage>(null)
 
   const isAnnouncement = docType === 'announcement'
   const previewUrl = `/api/admin/notifications/preview?kind=${previewKind}`
+
+  function senderDetails(value: TransportName) {
+    const meta = SENDERS.find((entry) => entry.value === value) ?? SENDERS[0]
+    if (value === 'noreply') {
+      return { ...meta, email: config.noreplyEmail, configured: config.noreplyConfigured }
+    }
+    if (value === 'team') {
+      return { ...meta, email: config.teamEmail, configured: config.teamConfigured }
+    }
+    return { ...meta, email: config.supportEmail, configured: config.supportConfigured }
+  }
+
+  const selectedSender = senderDetails(sender)
 
   function closeConfirmOnEdit() {
     if (confirmOpen) setConfirmOpen(false)
@@ -100,6 +151,9 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
   }
 
   function validateForm(): string | null {
+    if (!selectedSender.configured) {
+      return `${selectedSender.label} (${selectedSender.email}) is not configured yet. Add ${selectedSender.envVar} to the project environment first.`
+    }
     const cleanVersion = version.trim()
     if (!cleanVersion) return 'Version is required — for example 2.0 or 2026.12.'
     if (!/^[A-Za-z0-9._-]+$/.test(cleanVersion)) return 'Version can use letters, numbers, dots, dashes and underscores.'
@@ -127,6 +181,7 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
   function buildDraftPayload() {
     return {
       documentType: docType,
+      sender,
       version: version.trim(),
       title: title.trim(),
       summary: summary.trim(),
@@ -142,6 +197,7 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
   function loadPreparedPrivacyUpdate() {
     const prepared = PRIVACY_POLICY_UPDATE
     setDocType(prepared.documentType)
+    setSender(defaultSenderFor(prepared.documentType))
     setVersion(prepared.version)
     setTitle(prepared.title)
     setSummary(prepared.summary)
@@ -257,7 +313,7 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
       }
 
       const parts = [
-        `Version ${version.trim()} published. ${sent} email${sent === 1 ? '' : 's'} sent automatically from ${config.supportEmail}.`,
+        `Version ${version.trim()} published. ${sent} email${sent === 1 ? '' : 's'} sent automatically from ${selectedSender.email}.`,
       ]
       if (failed > 0) parts.push(`${failed} could not be delivered — open Delivery log to retry.`)
       if (remaining > 0) parts.push(`${remaining} still queued — continue from Delivery log.`)
@@ -283,7 +339,7 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
     setPublishing(false)
   }
 
-  async function handleTestEmail(transport: 'noreply' | 'support') {
+  async function handleTestEmail(transport: TransportName) {
     if (testPending) return
     setTestPending(transport)
     setTestMessage(null)
@@ -346,8 +402,8 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
             Update details
           </h2>
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-            Publishing records a new version and emails eligible users from the support inbox. Users with the matching
-            notification type switched off are skipped.
+            Publishing records a new version and emails eligible users from the sender account you pick below. Users
+            with the matching notification type switched off are skipped.
           </p>
 
           {docType === 'privacy_policy' ? (
@@ -384,7 +440,9 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
                   id="publish-doc"
                   value={docType}
                   onChange={(event) => {
-                    setDocType(event.target.value as DocumentType)
+                    const nextDocType = event.target.value as DocumentType
+                    setDocType(nextDocType)
+                    setSender(defaultSenderFor(nextDocType))
                     setConfirmOpen(false)
                     setPublishMessage(null)
                   }}
@@ -413,6 +471,43 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
                   }}
                 />
               </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="publish-sender" className="text-sm font-bold text-foreground">
+                Send from
+              </label>
+              <Select
+                id="publish-sender"
+                value={sender}
+                onChange={(event) => {
+                  setSender(event.target.value as TransportName)
+                  closeConfirmOnEdit()
+                  setPublishMessage(null)
+                }}
+              >
+                {SENDERS.map((option) => {
+                  const details = senderDetails(option.value)
+                  return (
+                    <option key={option.value} value={option.value}>
+                      {option.label} — {details.email}
+                      {details.configured ? '' : ' (not configured)'}
+                    </option>
+                  )
+                })}
+              </Select>
+              <p className="text-[13px] leading-snug text-muted-foreground">
+                {selectedSender.note}{' '}
+                {selectedSender.configured ? (
+                  <span className="font-semibold text-primary-deep">
+                    Sends as &ldquo;{selectedSender.fromName}&rdquo; &lt;{selectedSender.email}&gt;.
+                  </span>
+                ) : (
+                  <span className="font-semibold text-destructive">
+                    Add {selectedSender.envVar} to the project environment to enable this sender.
+                  </span>
+                )}
+              </p>
             </div>
 
             {!isAnnouncement ? (
@@ -567,7 +662,7 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
                 <AlertTriangle className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
                 <span>
                   Publishing sends the email notification automatically from{' '}
-                  <span className="font-bold text-foreground">{config.supportEmail}</span>. Update the public{' '}
+                  <span className="font-bold text-foreground">{selectedSender.email}</span>. Update the public{' '}
                   {docType === 'privacy_policy' ? 'Privacy Policy' : 'Terms of Service'} page content before publishing.
                 </span>
               </p>
@@ -581,8 +676,8 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   {isAnnouncement ? 'Announcement' : DOC_TYPE_LABELS[docType]} version{' '}
                   <span className="font-bold text-foreground">{version.trim()}</span> will be recorded and emailed
-                  automatically from <span className="font-bold text-foreground">{config.supportEmail}</span> to every
-                  eligible registered user.
+                  automatically from <span className="font-bold text-foreground">{selectedSender.email}</span> to every
+                  eligible registered user using the &ldquo;{selectedSender.fromName}&rdquo; sender name.
                 </p>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <Button
@@ -693,6 +788,13 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
             <div className="mt-4 flex flex-col gap-3">
               {(
                 [
+                  {
+                    key: 'team' as const,
+                    label: 'Team Kahan Hai?',
+                    email: config.teamEmail,
+                    configured: config.teamConfigured,
+                    note: 'Product announcements and launch updates.',
+                  },
                   {
                     key: 'noreply' as const,
                     label: 'No-reply',

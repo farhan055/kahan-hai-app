@@ -1,8 +1,8 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { getEmailConfig } from './config'
+import { getEmailConfig, isTransportConfigured } from './config'
 import { renderEmail } from './templates'
-import { sendEmail } from './transport'
+import { describeTransportMissing, sendEmail } from './transport'
 import type {
   EmailConfig,
   EmailKind,
@@ -268,6 +268,7 @@ async function listConfirmedUsers(admin: SupabaseClient): Promise<{ users: AuthU
 
 export type PublishInput = {
   documentType: NotificationDocumentType
+  sender?: TransportName
   version: string
   title: string
   summary: string
@@ -330,7 +331,12 @@ export async function publishNotification(input: PublishInput): Promise<PublishR
         ? 'terms_update'
         : 'announcement'
 
-  const transport: TransportName = input.documentType === 'announcement' ? 'noreply' : 'support'
+  const transport: TransportName =
+    input.sender ?? (input.documentType === 'announcement' ? 'noreply' : 'support')
+
+  if (!isTransportConfigured(transport)) {
+    return { ok: false, error: describeTransportMissing(transport) }
+  }
 
   const prefColumn =
     input.documentType === 'privacy_policy'
@@ -464,8 +470,16 @@ export async function sendNotificationDraftTest(input: {
         ? 'terms_update'
         : 'announcement'
 
+  const transport: TransportName =
+    draft.sender ?? (draft.documentType === 'announcement' ? 'noreply' : 'support')
+
+  if (!isTransportConfigured(transport)) {
+    return { ok: false, error: describeTransportMissing(transport) }
+  }
+
   const metadata = {
     documentType: draft.documentType,
+    senderTransport: transport,
     version: draft.version,
     title: draft.title,
     summary: draft.summary,
@@ -486,7 +500,7 @@ export async function sendNotificationDraftTest(input: {
       dedupeKey: `test-update:${kind}:${randomUUID()}`,
       userId: null,
       kind,
-      transport: draft.documentType === 'announcement' ? 'noreply' : 'support',
+      transport,
       to: input.recipient,
       replyTo: config.supportEmail,
       metadata,

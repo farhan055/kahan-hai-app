@@ -71,6 +71,8 @@ export function BrandLockup({
         {mark}
         <span className="flex min-w-0 flex-col">
           <span
+            dir="ltr"
+            lang="en"
             className={cn(
               'font-extrabold leading-tight tracking-tight text-foreground',
               NAME_CLASSES[size],

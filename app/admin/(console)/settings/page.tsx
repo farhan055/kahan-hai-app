@@ -59,6 +59,12 @@ export default async function AdminSettingsPage() {
       ok: config.supportConfigured,
       detail: config.supportEmail,
     },
+    {
+      label: 'Team inbox',
+      env: 'TEAM_EMAIL + TEAM_APP_PASSWORD',
+      ok: config.teamConfigured,
+      detail: config.teamEmail,
+    },
   ]
 
   return (
@@ -116,7 +122,7 @@ export default async function AdminSettingsPage() {
             </span>
             <div>
               <h2 id="sender-inboxes-title" className="text-lg font-extrabold tracking-tight text-foreground">
-                Sender inboxes
+                Sender accounts
               </h2>
               <p className="text-sm text-muted-foreground">Accounts used to send app email.</p>
             </div>
@@ -135,6 +141,12 @@ export default async function AdminSettingsPage() {
                 email: config.supportEmail,
                 ok: config.supportConfigured,
                 note: 'Contact alerts, auth links, Privacy Policy and Terms updates.',
+              },
+              {
+                label: 'Team Kahan Hai?',
+                email: config.teamEmail,
+                ok: config.teamConfigured,
+                note: 'Product announcements and launch updates.',
               },
             ].map((account) => (
               <li key={account.label} className="rounded-2xl border border-border bg-background p-4">
@@ -166,6 +178,14 @@ export default async function AdminSettingsPage() {
 
           <p className="mt-4 break-all rounded-2xl bg-muted/70 px-4 py-3 text-[13px] leading-relaxed text-muted-foreground">
             App URL: <span className="font-bold text-foreground">{config.appUrl}</span>
+          </p>
+          <p className="mt-3 break-all rounded-2xl bg-muted/70 px-4 py-3 text-[13px] leading-relaxed text-muted-foreground">
+            The Team Kahan Hai? account uses the fixed address{' '}
+            <span className="font-bold text-foreground">{config.teamEmail}</span> unless{' '}
+            <span className="font-mono text-[12px] font-bold text-foreground">TEAM_EMAIL</span> overrides it. Only its
+            Gmail app password{' '}
+            <span className="font-mono text-[12px] font-bold text-foreground">TEAM_APP_PASSWORD</span> is required to
+            enable it.
           </p>
         </section>
       </div>

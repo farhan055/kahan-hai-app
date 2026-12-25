@@ -88,8 +88,7 @@ export function CategoryGrid() {
             <span className="grid size-10 place-items-center rounded-xl bg-primary text-primary-foreground sm:size-12">
               <Plus className="size-5 sm:size-6" aria-hidden />
             </span>
-            <span className="mt-2 text-xs font-bold leading-tight text-foreground sm:text-sm">Add</span>
-            <span className="mt-0.5 text-[11px] text-muted-foreground sm:text-xs">category</span>
+            <span className="mt-2 text-xs font-bold leading-tight text-foreground sm:text-sm">Add category</span>
           </Link>
         </li>
       </ul>

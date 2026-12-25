@@ -37,7 +37,9 @@ function SelectAllCheckbox({ checked, indeterminate, disabled, label, onChange }
 }
 
 function transportLabel(transport: string): string {
-  return transport === 'support' ? 'Support account' : 'No-reply account'
+  if (transport === 'support') return 'Support account'
+  if (transport === 'team') return 'Team account'
+  return 'No-reply account'
 }
 
 type DeliveryLogListProps = {

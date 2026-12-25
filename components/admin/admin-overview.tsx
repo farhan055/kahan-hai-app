@@ -40,7 +40,7 @@ export function AdminOverview({ adminEmail, stats, versions, logs, supportMessag
     {
       label: 'Emails sent',
       value: stats.sent,
-      note: 'Delivered from both inboxes',
+      note: 'Delivered from all sender accounts',
       icon: MailCheck,
       tone: 'success',
     },
