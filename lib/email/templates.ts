@@ -319,6 +319,14 @@ function renderWelcome(data: EmailData, config: EmailConfig): RenderedEmail {
   return { subject, html, text }
 }
 
+function senderEmailFor(data: EmailData, config: EmailConfig, fallback: string): string {
+  const transport = data.senderTransport
+  if (transport === 'team') return config.teamEmail
+  if (transport === 'support') return config.supportEmail
+  if (transport === 'noreply') return config.noreplyEmail
+  return fallback
+}
+
 function renderLegalUpdate(kind: 'privacy_update' | 'terms_update', data: EmailData, config: EmailConfig): RenderedEmail {
   const isPrivacy = kind === 'privacy_update'
   const docName = isPrivacy ? 'Privacy Policy' : 'Terms of Service'
@@ -365,7 +373,7 @@ function renderLegalUpdate(kind: 'privacy_update' | 'terms_update', data: EmailD
 
   const html = layout({
     config,
-    senderEmail: config.supportEmail,
+    senderEmail: senderEmailFor(data, config, config.supportEmail),
     subject,
     preheader,
     eyebrow: testMode ? `Test copy · Version ${version}` : `Legal update · Version ${version}`,
@@ -427,7 +435,7 @@ function renderAnnouncement(data: EmailData, config: EmailConfig): RenderedEmail
 
   const html = layout({
     config,
-    senderEmail: config.noreplyEmail,
+    senderEmail: senderEmailFor(data, config, config.noreplyEmail),
     subject,
     preheader,
     eyebrow: testMode ? 'Test copy' : "What's new",

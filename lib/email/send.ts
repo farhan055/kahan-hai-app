@@ -1,6 +1,11 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { getEmailConfig, isTransportConfigured } from './config'
+import {
+  buildNotificationDraftEmailData,
+  defaultSenderForDocument,
+  emailKindForDocument,
+} from './draft-preview'
 import { renderEmail } from './templates'
 import { describeTransportMissing, sendEmail } from './transport'
 import type {
@@ -324,15 +329,9 @@ export async function publishNotification(input: PublishInput): Promise<PublishR
   const admin = createAdminClient()
   const config = getEmailConfig()
 
-  const kind: EmailKind =
-    input.documentType === 'privacy_policy'
-      ? 'privacy_update'
-      : input.documentType === 'terms_of_service'
-        ? 'terms_update'
-        : 'announcement'
+  const kind: EmailKind = emailKindForDocument(input.documentType)
 
-  const transport: TransportName =
-    input.sender ?? (input.documentType === 'announcement' ? 'noreply' : 'support')
+  const transport: TransportName = input.sender ?? defaultSenderForDocument(input.documentType)
 
   if (!isTransportConfigured(transport)) {
     return { ok: false, error: describeTransportMissing(transport) }
@@ -388,16 +387,7 @@ export async function publishNotification(input: PublishInput): Promise<PublishR
 
     const baseMetadata = {
       versionId,
-      documentType: input.documentType,
-      version: input.version,
-      title: input.title,
-      summary: input.summary,
-      changes: input.changes,
-      changeLevel: input.changeLevel,
-      effectiveDate: input.effectiveDate,
-      ctaLabel: input.ctaLabel ?? '',
-      ctaUrl: input.ctaUrl ?? '',
-      ...(input.documentType === 'announcement' ? { highlights: input.changes, body: input.body ?? '' } : {}),
+      ...buildNotificationDraftEmailData(input),
     }
 
     const subject = renderEmail(kind, baseMetadata, config).subject
@@ -463,33 +453,16 @@ export async function sendNotificationDraftTest(input: {
 }): Promise<TestEmailResult> {
   const config = getEmailConfig()
   const { draft } = input
-  const kind: EmailKind =
-    draft.documentType === 'privacy_policy'
-      ? 'privacy_update'
-      : draft.documentType === 'terms_of_service'
-        ? 'terms_update'
-        : 'announcement'
+  const kind: EmailKind = emailKindForDocument(draft.documentType)
 
-  const transport: TransportName =
-    draft.sender ?? (draft.documentType === 'announcement' ? 'noreply' : 'support')
+  const transport: TransportName = draft.sender ?? defaultSenderForDocument(draft.documentType)
 
   if (!isTransportConfigured(transport)) {
     return { ok: false, error: describeTransportMissing(transport) }
   }
 
   const metadata = {
-    documentType: draft.documentType,
-    senderTransport: transport,
-    version: draft.version,
-    title: draft.title,
-    summary: draft.summary,
-    changes: draft.changes,
-    changeLevel: draft.changeLevel,
-    effectiveDate: draft.effectiveDate,
-    ctaLabel: draft.ctaLabel ?? '',
-    ctaUrl: draft.ctaUrl ?? '',
-    ...(draft.documentType === 'announcement' ? { highlights: draft.changes, body: draft.body ?? '' } : {}),
-    firstName: '',
+    ...buildNotificationDraftEmailData({ ...draft, sender: transport }),
     testMode: true,
     testRecipient: input.recipient,
     requestedBy: input.requestedBy,
