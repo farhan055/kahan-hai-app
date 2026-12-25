@@ -103,7 +103,7 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          Guest mode lets you use Kahan Hai? without an account. When you choose “Continue without an account”:
+          Guest mode lets you use Kahan Hai? without an account. When you choose “Continue as guest”:
         </p>
         <ul>
           <li>
@@ -249,7 +249,7 @@ const SECTIONS: LegalSection[] = [
         <ul>
           <li>
             <strong>Account emails:</strong> a welcome message when you create an account, an email confirmation link
-            if verification is needed, and a password reset link when you request one. These are always sent because
+            if verification is needed, and a password reset verification token when you request one. These are always sent because
             they are part of running your account.
           </li>
           <li>

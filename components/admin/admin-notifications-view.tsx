@@ -54,7 +54,7 @@ const PREVIEW_OPTIONS = [
   { value: 'support_acknowledgement', label: 'Support auto-acknowledgement' },
   { value: 'support_notification', label: 'Support inbox notification' },
   { value: 'email_verification', label: 'Sign-up confirmation link' },
-  { value: 'password_reset', label: 'Password reset link' },
+  { value: 'password_reset', label: 'Password reset verification token' },
   { value: 'test', label: 'SMTP test email' },
 ]
 
@@ -138,6 +138,11 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
   const [publishing, setPublishing] = useState(false)
   const [sendingTest, setSendingTest] = useState(false)
   const [publishMessage, setPublishMessage] = useState<ToneMessage>(null)
+  const [targetEmail, setTargetEmail] = useState('')
+  const [targetEmailError, setTargetEmailError] = useState<string | null>(null)
+  const [targetConfirmOpen, setTargetConfirmOpen] = useState(false)
+  const [sendingTarget, setSendingTarget] = useState(false)
+  const [targetMessage, setTargetMessage] = useState<ToneMessage>(null)
 
   const [previewKind, setPreviewKind] = useState<string>(() => emailKindForDocument('privacy_policy'))
   const [previewTabBusy, setPreviewTabBusy] = useState(false)
@@ -207,6 +212,7 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
 
   function closeConfirmOnEdit() {
     if (confirmOpen) setConfirmOpen(false)
+    if (targetConfirmOpen) setTargetConfirmOpen(false)
   }
 
   function parsedChanges(): string[] {
@@ -327,6 +333,53 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
       setPublishMessage({ tone: 'error', text: 'Could not reach the server to send the test copy.' })
     }
     setSendingTest(false)
+  }
+
+  function handleReviewTarget(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (sendingTarget || publishing || sendingTest) return
+    const problem = validateForm()
+    if (problem) {
+      setTargetMessage({ tone: 'error', text: problem })
+      return
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail.trim())) {
+      setTargetEmailError('Enter a valid email address.')
+      return
+    }
+    setTargetEmailError(null)
+    setTargetMessage(null)
+    setTargetConfirmOpen(true)
+  }
+
+  async function handleConfirmTargetSend() {
+    if (sendingTarget || !targetConfirmOpen) return
+    setSendingTarget(true)
+    setTargetMessage(null)
+
+    try {
+      const response = await fetch('/api/admin/notifications/send-user', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recipientEmail: targetEmail.trim(), draft: buildDraftPayload() }),
+      })
+      const data = (await response.json().catch(() => null)) as
+        | { ok?: boolean; error?: string; status?: 'sent' | 'skipped' }
+        | null
+      if (!response.ok || !data?.ok) {
+        setTargetMessage({ tone: 'error', text: data?.error ?? 'The update could not be sent.' })
+      } else if (data.status === 'skipped') {
+        setTargetMessage({ tone: 'info', text: 'No email was sent because this user turned off this type of update.' })
+      } else {
+        setTargetMessage({ tone: 'success', text: `The update was sent to ${targetEmail.trim()}.` })
+      }
+      setTargetConfirmOpen(false)
+      router.refresh()
+    } catch {
+      setTargetMessage({ tone: 'error', text: 'Could not reach the server to send this update.' })
+    }
+
+    setSendingTarget(false)
   }
 
   async function handleConfirmPublish() {
@@ -540,7 +593,9 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
                     setSender(defaultSenderFor(nextDocType))
                     setPreviewKind(emailKindForDocument(nextDocType))
                     setConfirmOpen(false)
+                    setTargetConfirmOpen(false)
                     setPublishMessage(null)
+                    setTargetMessage(null)
                   }}
                 >
                   {DOC_OPTIONS.map((option) => (
@@ -828,6 +883,76 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
               </div>
             )}
           </form>
+
+          <section aria-labelledby="targeted-send-heading" className="mt-6 border-t border-border pt-5">
+            <h3 id="targeted-send-heading" className="text-base font-extrabold text-foreground">
+              Send this update to one registered user
+            </h3>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+              Uses the current draft and sends only to the confirmed account entered below. No global version is published;
+              notification preferences are respected.
+            </p>
+            <form onSubmit={handleReviewTarget} noValidate className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <label htmlFor="target-update-email" className="text-sm font-bold text-foreground">
+                  Registered user email
+                </label>
+                <Input
+                  id="target-update-email"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="off"
+                  value={targetEmail}
+                  onChange={(event) => {
+                    setTargetEmail(event.target.value)
+                    setTargetEmailError(null)
+                    setTargetMessage(null)
+                    setTargetConfirmOpen(false)
+                  }}
+                  aria-invalid={Boolean(targetEmailError)}
+                  aria-describedby={targetEmailError ? 'target-update-email-error' : undefined}
+                  placeholder="user@example.com"
+                  maxLength={254}
+                />
+                {targetEmailError ? (
+                  <p id="target-update-email-error" className="text-xs font-semibold text-destructive">{targetEmailError}</p>
+                ) : null}
+              </div>
+              <Button type="submit" disabled={sendingTarget || publishing || sendingTest} className="h-11 rounded-xl px-4 font-bold">
+                <Send className="size-4" aria-hidden />
+                Review one-user send
+              </Button>
+            </form>
+            {targetMessage ? <FormMessage tone={targetMessage.tone}>{targetMessage.text}</FormMessage> : null}
+            {targetConfirmOpen ? (
+              <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-primary/25 bg-secondary p-4">
+                <p className="text-sm leading-relaxed text-foreground">
+                  Send the current update to <span className="break-all font-extrabold">{targetEmail.trim()}</span> only?
+                  The registered account and its notification preference will be checked before sending.
+                </p>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Button
+                    type="button"
+                    onClick={() => void handleConfirmTargetSend()}
+                    disabled={sendingTarget}
+                    className="h-11 rounded-xl px-4 font-bold"
+                  >
+                    {sendingTarget ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />}
+                    {sendingTarget ? 'Sending…' : 'Confirm send to this user'}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setTargetConfirmOpen(false)}
+                    disabled={sendingTarget}
+                    className="h-11 rounded-xl border-border bg-card px-4 font-bold text-foreground hover:bg-muted"
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+          </section>
         </section>
 
         <div className="flex flex-col gap-5 xl:sticky xl:top-6">

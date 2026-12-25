@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Field, FormMessage } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/ui/password-input'
 import { PasswordRequirements } from '@/components/auth/password-requirements'
 import { passwordProblem } from '@/lib/auth/messages'
@@ -12,31 +13,13 @@ import { passwordProblem } from '@/lib/auth/messages'
 const PASSWORD_REQUIREMENTS_ID = 'reset-password-requirements'
 
 export function ResetPasswordForm({ token }: { token: string | null }) {
+  const [verificationToken, setVerificationToken] = useState(token ?? '')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [errors, setErrors] = useState<{ password?: string; confirmPassword?: string }>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [done, setDone] = useState(false)
-
-  if (!token) {
-    return (
-      <div className="flex flex-col gap-4">
-        <FormMessage tone="info">
-          This reset link is invalid or incomplete. Request a new one and try again.
-        </FormMessage>
-        <Link
-          href="/auth/forgot-password"
-          className="flex h-12 items-center justify-center rounded-2xl bg-primary text-[15px] font-bold text-primary-foreground transition-colors hover:bg-primary-strong"
-        >
-          Request a new link
-        </Link>
-        <Link href="/auth/login" className="text-center text-sm font-bold text-primary hover:underline">
-          Back to log in
-        </Link>
-      </div>
-    )
-  }
 
   if (done) {
     return (
@@ -58,6 +41,11 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
     event.preventDefault()
     if (pending) return
 
+    if (!verificationToken.trim()) {
+      setFormError('Enter the verification token from your email.')
+      return
+    }
+
     const nextErrors: { password?: string; confirmPassword?: string } = {}
     if (!password) {
       nextErrors.password = 'Password is required.'
@@ -77,7 +65,7 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
       const response = await fetch('/api/auth/reset-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, password }),
+        body: JSON.stringify({ token: verificationToken.trim(), password }),
       })
 
       const payload = (await response.json().catch(() => null)) as
@@ -86,7 +74,7 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
 
       if (!response.ok || !payload?.ok) {
         if (payload?.error === 'invalid_token') {
-          setFormError('This reset link is invalid or has expired. Request a new one and try again.')
+          setFormError('This verification token is invalid or has expired. Request a new token and try again.')
         } else if (payload?.error === 'weak_password' && payload.message) {
           setFormError(payload.message)
         } else {
@@ -113,6 +101,24 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
       {formError ? <FormMessage tone="error">{formError}</FormMessage> : null}
+
+      <Field id="reset-verification-token" label="Verification token" required>
+        <Input
+          id="reset-verification-token"
+          value={verificationToken}
+          onChange={(event) => {
+            setVerificationToken(event.target.value)
+            setFormError(null)
+          }}
+          autoComplete="one-time-code"
+          placeholder="Enter your email token"
+          required
+          maxLength={100}
+          spellCheck={false}
+          autoCapitalize="none"
+          className="font-mono tracking-wide"
+        />
+      </Field>
 
       <Field id="reset-password" label="New password" error={passwordError}>
         <PasswordInput
@@ -153,7 +159,7 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
 
       {linkExpired ? (
         <Link href="/auth/forgot-password" className="text-center text-sm font-bold text-primary hover:underline">
-          Request a new reset link
+          Request a new verification token
         </Link>
       ) : null}
     </form>

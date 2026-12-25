@@ -84,8 +84,8 @@ export function OnboardingFlow() {
           <BrandLockup size="sm" taglineClassName="hidden lg:block" />
           <div className="flex items-center gap-2 sm:gap-3">
             <LanguageToggle />
-            <span dir="ltr" className="text-sm font-semibold tabular-nums text-muted-foreground" aria-hidden>
-              {step + 1} / {STEPS.length}
+            <span dir="ltr" className="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums text-muted-foreground" aria-hidden>
+              {step + 1}/{STEPS.length}
             </span>
             {isLastStep ? null : (
               <button

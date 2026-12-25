@@ -5,6 +5,7 @@ import { ExitSection, GuestMigrationSection, SyncSection } from '@/components/se
 import { BackupSection } from '@/components/settings/backup-section'
 import { PreferencesSection } from '@/components/settings/preferences-section'
 import { ProfileSection } from '@/components/settings/profile-section'
+import { PasswordResetSection } from '@/components/settings/password-reset-section'
 import { useAppData } from '@/components/providers/app-data-provider'
 import { PageLoading } from '@/components/ui/page-loading'
 
@@ -23,6 +24,7 @@ export function SettingsView() {
       </header>
 
       <ProfileSection />
+      <PasswordResetSection />
       <BackupSection />
       <GuestMigrationSection />
       <SyncSection />

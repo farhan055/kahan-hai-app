@@ -5,6 +5,7 @@ import {
   Boxes,
   CircleCheck,
   Clock3,
+  Eye,
   LayoutDashboard,
   MailCheck,
   MessageSquare,
@@ -101,6 +102,17 @@ export function AdminOverview({ adminEmail, stats, versions, logs, supportMessag
                 <p className="text-[11px] font-extrabold uppercase leading-tight tracking-[0.1em] text-muted-foreground">
                   {card.label}
                 </p>
+                <div className="flex items-center gap-2">
+                  {card.label === 'Registered users' || card.label === 'Items saved' ? (
+                    <Link
+                      href="/admin/users"
+                      aria-label={`View ${card.label.toLowerCase()} and saved item details`}
+                      title="View registered accounts and saved items"
+                      className="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+                    >
+                      <Eye className="size-4" aria-hidden />
+                    </Link>
+                  ) : null}
                 <span
                   className={cn(
                     'grid size-9 shrink-0 place-items-center rounded-xl',
@@ -113,6 +125,7 @@ export function AdminOverview({ adminEmail, stats, versions, logs, supportMessag
                 >
                   <Icon className="size-[18px]" aria-hidden />
                 </span>
+                </div>
               </div>
               <p
                 className={cn(
