@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import { useAndroidPushRegistration } from './use-android-push-registration'
 import { App } from '@capacitor/app'
 import { Browser } from '@capacitor/browser'
 import { Capacitor } from '@capacitor/core'
@@ -42,6 +43,8 @@ function openNotificationPath(value: unknown, router: ReturnType<typeof useRoute
 }
 
 export function NativeAppBridge() {
+  useAndroidPushRegistration()
+
   const pathname = usePathname()
   const router = useRouter()
   const pathnameRef = useRef(pathname)
