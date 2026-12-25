@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Loader2, RefreshCw, Trash2 } from 'lucide-react'
+import { Eye, Loader2, RefreshCw, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { KIND_LABELS, formatDateTime, statusPillClasses } from '@/lib/admin/present'
 import type { AdminLogRow } from '@/lib/admin/types'
@@ -53,6 +53,7 @@ type DeliveryLogListProps = {
   onTogglePage: (checked: boolean) => void
   onToggleRow: (id: string, checked: boolean) => void
   onRetry: (id: string) => void
+  onViewDetails: (id: string) => void
   onDelete: (log: AdminLogRow) => void
 }
 
@@ -67,6 +68,7 @@ export function DeliveryLogList({
   onTogglePage,
   onToggleRow,
   onRetry,
+  onViewDetails,
   onDelete,
 }: DeliveryLogListProps) {
   const isSelected = (log: AdminLogRow) => selectionMode === 'matching' || selectedIds.has(log.id)
@@ -152,6 +154,15 @@ export function DeliveryLogList({
                       </Button>
                     ) : null}
 
+                    <button
+                      type="button"
+                      onClick={() => onViewDetails(log.id)}
+                      aria-label={`View complete delivery log for ${log.to_email}`}
+                      title="View complete delivery log"
+                      className="grid size-9 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+                    >
+                      <Eye className="size-4" aria-hidden />
+                    </button>
                     <button
                       type="button"
                       onClick={() => onDelete(log)}
@@ -266,6 +277,15 @@ export function DeliveryLogList({
                         </Button>
                       ) : null}
 
+                      <button
+                        type="button"
+                        onClick={() => onViewDetails(log.id)}
+                        aria-label={`View complete delivery log for ${log.to_email}`}
+                        title="View complete delivery log"
+                        className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+                      >
+                        <Eye className="size-4" aria-hidden />
+                      </button>
                       <button
                         type="button"
                         onClick={() => onDelete(log)}

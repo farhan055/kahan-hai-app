@@ -484,6 +484,84 @@ export async function sendNotificationDraftTest(input: {
   return result.status === 'sent' ? { ok: true } : { ok: false, error: result.error ?? 'The test copy could not be sent.' }
 }
 
+export type TargetedNotificationResult =
+  | { ok: true; status: 'sent' | 'skipped' }
+  | { ok: false; error: string }
+
+export async function sendNotificationToRegisteredUser(input: {
+  recipientEmail: string
+  requestedBy: string
+  draft: NotificationDraftInput
+}): Promise<TargetedNotificationResult> {
+  const email = input.recipientEmail.trim().toLowerCase()
+  const admin = createAdminClient()
+  const { data, error } = await admin.rpc('find_user_by_email', { p_email: email })
+  if (error) {
+    console.error('[v0] Target user lookup failed', error.message)
+    return { ok: false, error: 'Could not look up that account. Try again.' }
+  }
+
+  const rows = (Array.isArray(data) ? data : data ? [data] : []) as Array<{ id: string; email: string; first_name: string | null }>
+  const user = rows[0]
+  if (!user || user.email.trim().toLowerCase() !== email) {
+    return { ok: false, error: 'No registered account was found for that email address.' }
+  }
+
+  const { data: authResult, error: authError } = await admin.auth.admin.getUserById(user.id)
+  if (
+    authError ||
+    !authResult.user?.email ||
+    authResult.user.email.trim().toLowerCase() !== email ||
+    !(authResult.user.email_confirmed_at || authResult.user.confirmed_at)
+  ) {
+    return { ok: false, error: 'Only users with a confirmed registered account can receive this update.' }
+  }
+
+  const prefColumn =
+    input.draft.documentType === 'privacy_policy'
+      ? 'policy_updates'
+      : input.draft.documentType === 'terms_of_service'
+        ? 'terms_updates'
+        : 'product_updates'
+  const { data: preferences, error: preferencesError } = await admin
+    .from('notification_preferences')
+    .select('product_updates, policy_updates, terms_updates')
+    .eq('user_id', user.id)
+    .maybeSingle()
+  if (preferencesError) {
+    console.error('[v0] Target user notification preferences lookup failed', preferencesError.message)
+    return { ok: false, error: 'Could not verify the user’s notification preferences. No email was sent.' }
+  }
+  if (preferences && preferences[prefColumn] === false) return { ok: true, status: 'skipped' }
+
+  const config = getEmailConfig()
+  const transport = input.draft.sender ?? defaultSenderForDocument(input.draft.documentType)
+  if (!isTransportConfigured(transport)) return { ok: false, error: describeTransportMissing(transport) }
+
+  const firstName = user.first_name?.trim().slice(0, 60) ?? ''
+  const metadata = {
+    ...buildNotificationDraftEmailData({ ...input.draft, sender: transport }),
+    firstName,
+    targetedBy: input.requestedBy,
+  }
+  const result = await insertAndDeliver(
+    {
+      dedupeKey: `targeted:${input.draft.documentType}:${user.id}:${randomUUID()}`,
+      userId: user.id,
+      kind: emailKindForDocument(input.draft.documentType),
+      transport,
+      to: user.email,
+      replyTo: config.supportEmail,
+      metadata,
+    },
+    config,
+  )
+
+  return result.status === 'sent'
+    ? { ok: true, status: 'sent' }
+    : { ok: false, error: result.error ?? 'The update could not be sent.' }
+}
+
 export async function sendTestEmail(input: { transport: TransportName; recipient: string; requestedBy: string }): Promise<TestEmailResult> {
   const config = getEmailConfig()
   const result = await insertAndDeliver(
@@ -577,20 +655,25 @@ type AuthLinkEmailInput = {
   userId: string
   email: string
   firstName: string
-  actionUrl: string
+  actionUrl?: string
+  verificationToken?: string
   expiresInMinutes: number
   requestIpHash: string | null
 }
 
-// Auth links carry their single-use token in the URL, so the rendered message is built in
-// memory and the token is deliberately left out of email_logs metadata (which admins can read).
+// Security tokens are included only in the delivered email. The rendered message is built in memory
+// and the token is deliberately left out of email_logs metadata (which administrators can read).
 async function sendAuthLinkEmail(input: AuthLinkEmailInput): Promise<AuthLinkEmailResult> {
   const config = getEmailConfig()
   const admin = createAdminClient()
   const firstName = input.firstName.trim().slice(0, 60)
   const rendered = renderEmail(
     input.kind,
-    { firstName, actionUrl: input.actionUrl, expiresInMinutes: input.expiresInMinutes },
+    {
+      firstName,
+      ...(input.verificationToken ? { verificationToken: input.verificationToken } : { actionUrl: input.actionUrl }),
+      expiresInMinutes: input.expiresInMinutes,
+    },
     config,
   )
 
@@ -646,11 +729,11 @@ async function sendAuthLinkEmail(input: AuthLinkEmailInput): Promise<AuthLinkEma
   return result.ok ? { ok: true } : { ok: false, error: result.error ?? 'The email could not be sent.' }
 }
 
-export function sendPasswordResetLink(input: {
+export function sendPasswordResetToken(input: {
   userId: string
   email: string
   firstName: string
-  resetUrl: string
+  token: string
   expiresInMinutes: number
   requestIpHash: string | null
 }): Promise<AuthLinkEmailResult> {
@@ -659,7 +742,7 @@ export function sendPasswordResetLink(input: {
     userId: input.userId,
     email: input.email,
     firstName: input.firstName,
-    actionUrl: input.resetUrl,
+    verificationToken: input.token,
     expiresInMinutes: input.expiresInMinutes,
     requestIpHash: input.requestIpHash,
   })

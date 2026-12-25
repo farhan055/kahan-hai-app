@@ -6,7 +6,7 @@ import { FormMessage } from '@/components/ui/field'
 
 export const metadata: Metadata = {
   title: 'Link problem',
-  description: 'The confirmation or reset link could not be used.',
+  description: 'The confirmation or password reset token could not be used.',
 }
 
 export default async function AuthErrorPage({

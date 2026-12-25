@@ -73,9 +73,15 @@ export function ForgotPasswordForm() {
           </span>
           <p className="text-sm leading-relaxed text-foreground/85">
             If an account exists for <span className="font-bold text-foreground">{email.trim()}</span>, we&apos;ve sent
-            a password reset link from our support inbox. It expires in 30 minutes. Check your inbox and spam folder.
+            a password reset verification token from our support inbox. It expires in 30 minutes. Check your inbox and spam folder.
           </p>
         </div>
+        <Link
+          href="/auth/reset-password"
+          className="flex h-12 w-full items-center justify-center rounded-2xl bg-primary text-[15px] font-bold text-primary-foreground transition-colors hover:bg-primary-strong"
+        >
+          Enter verification token
+        </Link>
         <Button
           type="button"
           variant="outline"
@@ -113,10 +119,10 @@ export function ForgotPasswordForm() {
         {pending ? (
           <>
             <Loader2 className="size-4 animate-spin" aria-hidden />
-            Sending link…
+            Sending token…
           </>
         ) : (
-          'Send reset link'
+          'Send verification token'
         )}
       </Button>
 

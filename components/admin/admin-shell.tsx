@@ -14,6 +14,7 @@ import {
   ScrollText,
   Settings,
   ShieldCheck,
+  Users,
   X,
 } from 'lucide-react'
 import { BrandLockup } from '@/components/brand/brand-lockup'
@@ -24,6 +25,7 @@ const NAV_ITEMS = [
   { href: '/admin', label: 'Overview', description: 'Snapshot and recent activity', icon: LayoutDashboard, exact: true },
   { href: '/admin/notifications', label: 'Email notifications', description: 'Publish updates and preview emails', icon: BellRing },
   { href: '/admin/delivery-log', label: 'Delivery log', description: 'Queue, sent and failed emails', icon: ScrollText },
+  { href: '/admin/users', label: 'Users & items', description: 'Registered accounts and saved items', icon: Users },
   { href: '/admin/settings', label: 'Settings', description: 'Email accounts and admin access', icon: Settings },
 ] as const
 

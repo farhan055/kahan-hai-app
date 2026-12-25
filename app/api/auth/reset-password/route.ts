@@ -39,7 +39,7 @@ export async function POST(request: Request) {
   const admin = createAdminClient()
 
   try {
-    // Claiming the row atomically makes each reset link single-use even under concurrent requests.
+    // Claiming the row atomically makes each reset token single-use even under concurrent requests.
     const { data, error: claimError } = await admin
       .from('password_reset_tokens')
       .update({ used_at: nowIso })
@@ -57,7 +57,7 @@ export async function POST(request: Request) {
     const claimed = data as { id: string; user_id: string } | null
     if (!claimed) return invalidToken()
 
-    // Owning the reset link proves control of the inbox, so an unconfirmed account is confirmed too.
+    // Possession of the reset token proves control of the inbox, so an unconfirmed account is confirmed too.
     const { error: updateError } = await admin.auth.admin.updateUserById(claimed.user_id, {
       password,
       email_confirm: true,
