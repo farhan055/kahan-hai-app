@@ -55,7 +55,7 @@ const PREVIEW_OPTIONS = [
   { value: 'support_acknowledgement', label: 'Support auto-acknowledgement' },
   { value: 'support_notification', label: 'Support inbox notification' },
   { value: 'email_verification', label: 'Sign-up confirmation link' },
-  { value: 'password_reset', label: 'Password reset verification token' },
+  { value: 'password_reset', label: 'Password reset verification code' },
   { value: 'test', label: 'SMTP test email' },
 ]
 
@@ -75,21 +75,21 @@ const SENDERS: SenderMeta[] = [
     label: 'Team Kahan Hai?',
     fromName: 'Team Kahan Hai?',
     envVar: 'TEAM_APP_PASSWORD',
-    note: 'New sender for product announcements and launch updates.',
+    note: 'Product announcements, product launches, feature announcements and important product updates.',
   },
   {
     value: 'noreply',
     label: 'No-reply',
     fromName: 'Kahan Hai? Team',
     envVar: 'NOREPLY_APP_PASSWORD',
-    note: 'Welcome emails, announcements and tests.',
+    note: 'Welcome emails, account emails, automated notifications and password reset codes.',
   },
   {
     value: 'support',
     label: 'Support',
     fromName: 'Kahan Hai? Support',
     envVar: 'SUPPORT_APP_PASSWORD',
-    note: 'Contact alerts, auth emails and policy updates.',
+    note: 'Support replies, contact notifications, security notices and Privacy Policy / Terms updates.',
   },
 ]
 

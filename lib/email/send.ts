@@ -676,7 +676,7 @@ export async function sendSupportEmails(ticket: SupportTicketEmail): Promise<Sup
       dedupeKey: `support-ack:${ticket.referenceId}`,
       userId: ticket.userId,
       kind: 'support_acknowledgement',
-      transport: 'noreply',
+      transport: 'support',
       to: ticket.email,
       replyTo: config.supportEmail,
       metadata: {
@@ -730,13 +730,17 @@ async function sendAuthLinkEmail(input: AuthLinkEmailInput): Promise<AuthLinkEma
     config,
   )
 
+  // Account emails (welcome-style confirmations and password codes) go out from the No-reply account.
+  // Replies still reach the support inbox, and the single-use code is only kept in memory.
+  const transport: TransportName = 'noreply'
+
   const { data, error: insertError } = await admin
     .from('email_logs')
     .insert({
       dedupe_key: `${input.kind}:${input.userId}:${randomUUID()}`,
       user_id: input.userId,
       kind: input.kind,
-      transport: 'support',
+      transport,
       to_email: input.email,
       reply_to: config.supportEmail,
       subject: rendered.subject,
@@ -745,6 +749,7 @@ async function sendAuthLinkEmail(input: AuthLinkEmailInput): Promise<AuthLinkEma
         firstName,
         expiresInMinutes: input.expiresInMinutes,
         requestIpHash: input.requestIpHash,
+        senderTransport: transport,
       },
     })
     .select('id')
@@ -756,7 +761,7 @@ async function sendAuthLinkEmail(input: AuthLinkEmailInput): Promise<AuthLinkEma
   }
 
   const result = await sendEmail({
-    transport: 'support',
+    transport,
     to: input.email,
     replyTo: config.supportEmail,
     subject: rendered.subject,

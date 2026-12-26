@@ -73,6 +73,18 @@ function changeWord(count: string): string {
   return count === '1' ? 'تبدیلی' : 'تبدیلیاں'
 }
 
+function localizeRelative(value: string): string {
+  return value
+    .replace(/^Just now$/, 'ابھی ابھی')
+    .replace(/^(\d+) min ago$/, '$1 منٹ پہلے')
+    .replace(/^(\d+) hr ago$/, '$1 گھنٹے پہلے')
+    .replace(/^(\d+) days ago$/, '$1 دن پہلے')
+    .replace(
+      /^(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4})$/,
+      (_full, day: string, month: string, year: string) => `${day} ${URDU_MONTHS[month] ?? month} ${year}`,
+    )
+}
+
 function itemWord(count: string): string {
   return count === '1' ? 'آئٹم' : 'آئٹمز'
 }
@@ -387,5 +399,40 @@ export const URDU_PATTERNS: UrduPattern[] = [
   {
     pattern: /^Select a (.+)$/,
     replace: (match) => `${labelOf(match[1][0].toUpperCase() + match[1].slice(1))} منتخب کریں`,
+  },
+
+  // Password reset OTP flow
+  {
+    pattern: /^Code expires in (.+)$/,
+    replace: (match) => `کوڈ ${match[1]} میں ختم ہو جائے گا`,
+  },
+  {
+    pattern: /^Resend code in (.+)$/,
+    replace: (match) => `کوڈ ${match[1]} میں دوبارہ بھیجیں`,
+  },
+  {
+    pattern: /^This verified session expires in (.+)\.$/,
+    replace: (match) => `یہ تصدیق شدہ سیشن ${match[1]} میں ختم ہو جائے گا۔`,
+  },
+  {
+    pattern: /^That code is not correct\. (\d+) attempts? left\.$/,
+    replace: (match) =>
+      `یہ کوڈ درست نہیں ہے۔ ${match[1]} ${match[1] === '1' ? 'کوشش باقی ہے' : 'کوششیں باقی ہیں'}۔`,
+  },
+  {
+    pattern: /^(\d+) attempts? left for this code\.$/,
+    replace: (match) => `اس کوڈ کے لیے ${match[1]} ${match[1] === '1' ? 'کوشش باقی ہے' : 'کوششیں باقی ہیں'}۔`,
+  },
+  {
+    pattern:
+      /^If (.+) has an account, we sent a 6-digit password reset code from our no-reply address\. It expires in (\d+) minutes\.$/,
+    replace: (match) =>
+      `اگر ${match[1]} کا اکاؤنٹ موجود ہے تو ہم نے ہمارے نو-ریپلائی ایڈریس سے 6 ہندسوں کا پاس ورڈ ری سیٹ کوڈ بھیجا ہے۔ اس کی میعاد ${match[2]} منٹ میں ختم ہو جاتی ہے۔`,
+  },
+
+  // Sync status
+  {
+    pattern: /^Last synced (.+)$/,
+    replace: (match) => `آخری سنک: ${localizeRelative(match[1])}`,
   },
 ]

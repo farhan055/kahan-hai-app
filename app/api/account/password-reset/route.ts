@@ -4,8 +4,9 @@ import {
   RESET_EMAIL_COOLDOWN_MS,
   RESET_IP_LIMIT,
   RESET_IP_WINDOW_MS,
+  RESET_TTL_SECONDS,
 } from '@/lib/auth/password-reset'
-import { countRecentAuthEmails } from '@/lib/auth/rate-limit'
+import { countRecentAuthEmails, latestRecentAuthEmailAt } from '@/lib/auth/rate-limit'
 import { getClientIp, hashClientIp } from '@/lib/auth/tokens'
 import { resolveUserFirstName } from '@/lib/auth/user-name'
 import { createAdminClient } from '@/lib/email/send'
@@ -44,7 +45,14 @@ export async function POST(request: Request) {
       toEmail: email,
     })
     if (recentForInbox > 0) {
-      return NextResponse.json({ ok: true, email, throttled: true })
+      const lastSentAt = await latestRecentAuthEmailAt({
+        kind: 'password_reset',
+        sinceIso: new Date(Date.now() - RESET_EMAIL_COOLDOWN_MS).toISOString(),
+        toEmail: email,
+      })
+      const elapsed = lastSentAt ? Date.now() - new Date(lastSentAt).getTime() : RESET_EMAIL_COOLDOWN_MS
+      const retryAfterSeconds = Math.max(1, Math.ceil((RESET_EMAIL_COOLDOWN_MS - elapsed) / 1000))
+      return NextResponse.json({ ok: true, email, throttled: true, expiresInSeconds: RESET_TTL_SECONDS, retryAfterSeconds })
     }
 
     const admin = createAdminClient()
@@ -61,7 +69,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, error: 'send_failed' }, { status: 502 })
     }
 
-    return NextResponse.json({ ok: true, email })
+    return NextResponse.json({
+      ok: true,
+      email,
+      expiresInSeconds: RESET_TTL_SECONDS,
+      retryAfterSeconds: Math.ceil(RESET_EMAIL_COOLDOWN_MS / 1000),
+    })
   } catch (error) {
     console.error('[v0] Account password-reset request failed', error)
     return NextResponse.json({ ok: false, error: 'unexpected' }, { status: 500 })

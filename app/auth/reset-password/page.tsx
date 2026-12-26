@@ -1,26 +1,27 @@
 import type { Metadata } from 'next'
 import { AuthShell } from '@/components/auth/auth-shell'
-import { ResetPasswordForm } from '@/components/auth/reset-password-form'
+import { PasswordResetFlow } from '@/components/auth/password-reset-flow'
 
 export const metadata: Metadata = {
   title: 'Set a new password',
-  description: 'Enter your verification token and choose a new password for your Kahan Hai? account.',
+  description: 'Verify your 6-digit code and choose a new password for your Kahan Hai? account.',
 }
 
 export default async function ResetPasswordPage({
   searchParams,
 }: {
-  searchParams: Promise<{ token?: string | string[] }>
+  searchParams: Promise<{ email?: string | string[]; sent?: string | string[] }>
 }) {
   const params = await searchParams
-  const token = typeof params.token === 'string' ? params.token : null
+  const email = typeof params.email === 'string' ? params.email : undefined
+  const sent = params.sent === '1'
 
   return (
     <AuthShell
       title="Set a new password"
-      subtitle="Enter the verification token from your email, then choose a password you'll remember."
+      subtitle="Enter the 6-digit code from your email, then choose a password you'll remember."
     >
-      <ResetPasswordForm token={token} />
+      <PasswordResetFlow initialEmail={email} startAtCode={sent} />
     </AuthShell>
   )
 }

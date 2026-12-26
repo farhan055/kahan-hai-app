@@ -23,7 +23,7 @@ export const metadata = publicPageMetadata(
   '/privacy-policy',
 )
 
-const UPDATED = '24 December 2026'
+const UPDATED = '26 December 2026'
 
 const SECTIONS: LegalSection[] = [
   {
@@ -243,27 +243,43 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          Kahan Hai? uses Google&apos;s Gmail SMTP service to deliver emails from two addresses: a no-reply address for
-          account and update emails, and a support address for support replies and account security links.
+          Kahan Hai? uses Google&apos;s Gmail SMTP service to deliver emails from three official sender accounts. Each
+          account is used for a specific kind of communication:
         </p>
         <ul>
           <li>
-            <strong>Account emails:</strong> a welcome message when you create an account, an email confirmation link
-            if verification is needed, and a password reset link when you request one. These are always sent because
-            they are part of running your account.
+            <strong>Team Kahan Hai?</strong> — <strong>team.kahanhai@gmail.com</strong>: product announcements, product
+            launches, feature announcements and important product updates.
           </li>
           <li>
-            <strong>Privacy Policy and Terms of Service updates:</strong> sent to registered users when a new version
-            is published, unless you switch that category off. Each email explains what changed and links to the
-            updated document.
+            <strong>No-reply</strong> — <strong>kahanhai.noreply@gmail.com</strong>: welcome emails, account-related
+            emails, automated notifications and password-related emails.
           </li>
           <li>
-            <strong>Product updates:</strong> occasional announcements about new features and tips, unless you switch
-            them off.
+            <strong>Support</strong> — <strong>kahanhai.support@gmail.com</strong>: support replies, contact
+            notifications, account security communications and Privacy Policy / Terms of Service updates.
+          </li>
+        </ul>
+        <p>The emails we send, and which sender account sends them, are:</p>
+        <ul>
+          <li>
+            <strong>Account emails (No-reply):</strong> a welcome message when you create an account, an email
+            confirmation link if verification is needed, and the password reset verification code when you request
+            one. These are always sent because they are part of running your account.
           </li>
           <li>
-            <strong>Support emails:</strong> an acknowledgement when you contact support and replies from our support
-            address. Test emails are sent only to administrators.
+            <strong>Privacy Policy and Terms of Service updates (Support):</strong> sent to registered users when a
+            new version is published, unless you switch that category off. Each email explains what changed and links
+            to the updated document.
+          </li>
+          <li>
+            <strong>Product updates (Team Kahan Hai?):</strong> occasional announcements about product launches, new
+            features and important product updates, unless you switch them off.
+          </li>
+          <li>
+            <strong>Support emails (Support):</strong> an acknowledgement when you contact support, contact
+            notifications for our team, replies from our support address, and account security communications. Test
+            emails are sent only to administrators.
           </li>
         </ul>
         <p>
@@ -294,8 +310,8 @@ const SECTIONS: LegalSection[] = [
             <strong>Supabase</strong> provides authentication, the Postgres database and file storage.
           </li>
           <li>
-            <strong>Google</strong> provides Gmail SMTP delivery for our no-reply and support emails, and Sign in with
-            Google when you choose it.
+            <strong>Google</strong> provides Gmail SMTP delivery for our Team Kahan Hai?, no-reply and support sender
+            accounts, and Sign in with Google when you choose it.
           </li>
           <li>
             <strong>Vercel</strong> hosts and serves the web application and, in production, provides aggregated
@@ -456,7 +472,8 @@ const SECTIONS: LegalSection[] = [
         <p>
           We may update this Privacy Policy as the app changes — for example, when new features, browser permissions
           or providers are added. The “Last updated” date at the top shows when it was last revised. This version was
-          updated on 24 December 2026 to cover camera capture, browser permissions and email notifications.
+          updated on 26 December 2026 to clarify our three official email sender accounts and which communications
+          each one is used for.
         </p>
         <p>
           For significant changes, we prepare a notification email to registered users who have Privacy Policy updates
@@ -474,14 +491,13 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          Kahan Hai? is operated by the team that publishes the app. We have not published a separate company address
-          or dedicated email address on this page.
+          Kahan Hai? is operated by the team that publishes the app. For privacy questions, data requests or support,
+          email our Support account at <strong>kahanhai.support@gmail.com</strong>.
         </p>
         <p>
-          For privacy questions or data requests, please use the support or contact channel listed on the app&apos;s
-          store listing, or the link through which you received the app (for example, a message from its developer).
           Include the email address you registered with so we can locate your account. We will respond within a
-          reasonable time.
+          reasonable time. Team Kahan Hai? (team.kahanhai@gmail.com) and No-reply (kahanhai.noreply@gmail.com) are
+          used for the communications described in the Emails and notifications section above.
         </p>
       </>
     ),
