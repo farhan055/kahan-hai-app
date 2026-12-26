@@ -80,22 +80,17 @@ export function OnboardingFlow() {
   return (
     <main className="screen-enter flex min-h-dvh flex-col bg-background">
       <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 pb-6 pt-5 sm:px-8 sm:pb-8 lg:px-12 lg:pt-8">
-        <header className="flex items-center justify-between gap-4">
-          <BrandLockup size="sm" taglineClassName="hidden lg:block" />
-          <div className="flex items-center gap-2 sm:gap-3">
+        <header className="flex items-center justify-between gap-3">
+          <BrandLockup size="sm" taglineClassName="hidden lg:block" className="min-w-0" nameClassName="whitespace-nowrap" />
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <LanguageToggle />
-            <span dir="ltr" className="text-sm font-semibold tabular-nums text-muted-foreground" aria-hidden>
+            <span
+              dir="ltr"
+              className="shrink-0 whitespace-nowrap rounded-full border border-border bg-card px-2.5 py-1 text-xs font-extrabold tabular-nums text-muted-foreground shadow-soft"
+              aria-hidden
+            >
               {step + 1} / {STEPS.length}
             </span>
-            {isLastStep ? null : (
-              <button
-                type="button"
-                onClick={goToLogin}
-                className="rounded-lg px-2 py-1.5 text-sm font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              >
-                Skip
-              </button>
-            )}
           </div>
         </header>
 
@@ -141,20 +136,31 @@ export function OnboardingFlow() {
             </div>
 
             <div className="mt-auto flex w-full flex-col items-center pt-8 lg:max-w-md lg:items-start lg:pt-9">
-              <ol aria-label="Onboarding progress" className="flex items-center gap-2">
-                {STEPS.map((item, index) => (
-                  <li
-                    key={item.id}
-                    aria-current={index === step ? 'step' : undefined}
-                    className={cn(
-                      'h-2 rounded-full transition-[width,background-color] duration-300',
-                      index === step ? 'w-6 bg-primary' : 'w-2 bg-primary/20',
-                    )}
+              <div className="flex w-full items-center justify-between gap-3 lg:max-w-md">
+                <ol aria-label="Onboarding progress" className="flex items-center gap-2">
+                  {STEPS.map((item, index) => (
+                    <li
+                      key={item.id}
+                      aria-current={index === step ? 'step' : undefined}
+                      className={cn(
+                        'h-2 rounded-full transition-[width,background-color] duration-300',
+                        index === step ? 'w-6 bg-primary' : 'w-2 bg-primary/20',
+                      )}
+                    >
+                      <span className="sr-only">{`Step ${index + 1}: ${item.title}`}</span>
+                    </li>
+                  ))}
+                </ol>
+                {isLastStep ? null : (
+                  <button
+                    type="button"
+                    onClick={goToLogin}
+                    className="rounded-lg px-2 py-1.5 text-sm font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                   >
-                    <span className="sr-only">{`Step ${index + 1}: ${item.title}`}</span>
-                  </li>
-                ))}
-              </ol>
+                    Skip
+                  </button>
+                )}
+              </div>
 
               <div className="mt-6 flex w-full gap-3">
                 {step > 0 ? (

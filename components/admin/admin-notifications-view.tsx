@@ -12,6 +12,7 @@ import {
   FileText,
   Loader2,
   MailCheck,
+  Search,
   ScrollText,
   Send,
   ShieldAlert,
@@ -24,7 +25,7 @@ import { Select } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { DOC_TYPE_LABELS, formatDate, formatDateTime } from '@/lib/admin/present'
 import { processQueueBatches } from '@/lib/admin/queue-client'
-import type { AdminEmailConfig, AdminVersionRow } from '@/lib/admin/types'
+import type { AdminEmailConfig, AdminUserOption, AdminVersionRow } from '@/lib/admin/types'
 import { emailKindForDocument } from '@/lib/email/draft-preview'
 import { PRIVACY_POLICY_UPDATE } from '@/lib/email/privacy-update'
 import type { TransportName } from '@/lib/email/types'
@@ -54,7 +55,7 @@ const PREVIEW_OPTIONS = [
   { value: 'support_acknowledgement', label: 'Support auto-acknowledgement' },
   { value: 'support_notification', label: 'Support inbox notification' },
   { value: 'email_verification', label: 'Sign-up confirmation link' },
-  { value: 'password_reset', label: 'Password reset link' },
+  { value: 'password_reset', label: 'Password reset verification token' },
   { value: 'test', label: 'SMTP test email' },
 ]
 
@@ -88,7 +89,7 @@ const SENDERS: SenderMeta[] = [
     label: 'Support',
     fromName: 'Kahan Hai? Support',
     envVar: 'SUPPORT_APP_PASSWORD',
-    note: 'Contact alerts, auth links and policy updates.',
+    note: 'Contact alerts, auth emails and policy updates.',
   },
 ]
 
@@ -110,6 +111,15 @@ async function fetchPreviewHtml(payload: string): Promise<string> {
   return response.text()
 }
 
+async function fetchRegisteredUsers(url: string): Promise<AdminUserOption[]> {
+  const response = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' })
+  const payload = (await response.json().catch(() => null)) as
+    | { ok?: boolean; users?: AdminUserOption[]; error?: string }
+    | null
+  if (!response.ok || !payload?.ok) throw new Error(payload?.error ?? 'Could not search registered users.')
+  return payload.users ?? []
+}
+
 function useDebouncedValue<T>(value: T, delayMs: number): T {
   const [debounced, setDebounced] = useState(value)
   useEffect(() => {
@@ -124,6 +134,9 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
 
   const [docType, setDocType] = useState<DocumentType>('privacy_policy')
   const [sender, setSender] = useState<TransportName>(() => defaultSenderFor('privacy_policy'))
+  const [audience, setAudience] = useState<'all' | 'single'>('all')
+  const [userQuery, setUserQuery] = useState('')
+  const [selectedUser, setSelectedUser] = useState<AdminUserOption | null>(null)
   const [version, setVersion] = useState('')
   const [title, setTitle] = useState('')
   const [summary, setSummary] = useState('')
@@ -192,6 +205,22 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
     shouldRetryOnError: false,
   })
 
+  const debouncedUserQuery = useDebouncedValue(userQuery.trim(), 300)
+  const userSearchKey =
+    audience === 'single' && !selectedUser && debouncedUserQuery.length >= 2
+      ? `/api/admin/users?search=${encodeURIComponent(debouncedUserQuery)}`
+      : null
+  const {
+    data: userResults,
+    error: userSearchError,
+    isLoading: usersLoading,
+  } = useSWR(userSearchKey, fetchRegisteredUsers, {
+    keepPreviousData: false,
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+    shouldRetryOnError: false,
+  })
+
   function senderDetails(value: TransportName) {
     const meta = SENDERS.find((entry) => entry.value === value) ?? SENDERS[0]
     if (value === 'noreply') {
@@ -220,6 +249,10 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
     if (!selectedSender.configured) {
       return `${selectedSender.label} (${selectedSender.email}) is not configured yet. Add ${selectedSender.envVar} to the project environment first.`
     }
+    if (audience === 'single') {
+      if (!selectedUser) return 'Search for and choose the registered user who should receive this email.'
+      if (!selectedUser.confirmed) return 'That account has not confirmed its email yet. Choose a confirmed registered user.'
+    }
     const cleanVersion = version.trim()
     if (!cleanVersion) return 'Version is required — for example 2.0 or 2026.12.'
     if (!/^[A-Za-z0-9._-]+$/.test(cleanVersion)) return 'Version can use letters, numbers, dots, dashes and underscores.'
@@ -244,7 +277,7 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
     return null
   }
 
-  function buildDraftPayload() {
+  function buildBaseDraftPayload() {
     return {
       documentType: docType,
       sender,
@@ -257,6 +290,14 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
       body: isAnnouncement ? body.trim() : '',
       ctaLabel: ctaLabel.trim(),
       ctaUrl: ctaUrl.trim(),
+    }
+  }
+
+  function buildDraftPayload() {
+    return {
+      ...buildBaseDraftPayload(),
+      audience,
+      recipientUserId: audience === 'single' ? (selectedUser?.id ?? '') : '',
     }
   }
 
@@ -308,7 +349,7 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
       const response = await fetch('/api/admin/notifications/test-update', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(buildDraftPayload()),
+        body: JSON.stringify(buildBaseDraftPayload()),
       })
       const data = (await response.json().catch(() => null)) as
         | { ok?: boolean; error?: string; recipient?: string }
@@ -351,6 +392,8 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
             skipped?: number
             unconfirmed?: number
             totalUsers?: number
+            mode?: 'broadcast' | 'single'
+            recipientEmail?: string
           }
         | null
 
@@ -378,13 +421,22 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
         }
       }
 
-      const parts = [
-        `Version ${version.trim()} published. ${sent} email${sent === 1 ? '' : 's'} sent automatically from ${selectedSender.email}.`,
-      ]
-      if (failed > 0) parts.push(`${failed} could not be delivered — open Delivery log to retry.`)
-      if (remaining > 0) parts.push(`${remaining} still queued — continue from Delivery log.`)
-      if (skipped > 0) parts.push(`${skipped} user${skipped === 1 ? '' : 's'} skipped because notifications are off.`)
-      if (unconfirmed > 0) parts.push(`${unconfirmed} unconfirmed account${unconfirmed === 1 ? '' : 's'} not emailed.`)
+      const single = data.mode === 'single'
+      const parts = single
+        ? [
+            `Version ${version.trim()} sent to ${data.recipientEmail ?? selectedUser?.email ?? 'the selected user'} from ${selectedSender.email}.`,
+          ]
+        : [
+            `Version ${version.trim()} published. ${sent} email${sent === 1 ? '' : 's'} sent automatically from ${selectedSender.email}.`,
+          ]
+
+      if (single && failed > 0) parts.push('The email could not be delivered — open Delivery log to retry.')
+      if (!single) {
+        if (failed > 0) parts.push(`${failed} could not be delivered — open Delivery log to retry.`)
+        if (remaining > 0) parts.push(`${remaining} still queued — continue from Delivery log.`)
+        if (skipped > 0) parts.push(`${skipped} user${skipped === 1 ? '' : 's'} skipped because notifications are off.`)
+        if (unconfirmed > 0) parts.push(`${unconfirmed} unconfirmed account${unconfirmed === 1 ? '' : 's'} not emailed.`)
+      }
       setPublishMessage({ tone: failed > 0 || remaining > 0 ? 'error' : 'success', text: parts.join(' ') })
 
       setVersion('')
@@ -395,6 +447,9 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
       setBody('')
       setCtaLabel('')
       setCtaUrl('')
+      setAudience('all')
+      setSelectedUser(null)
+      setUserQuery('')
       setConfirmOpen(false)
       router.refresh()
     } catch {
@@ -498,7 +553,8 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
           </h2>
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
             Publishing records a new version and emails eligible users from the sender account you pick below. Users
-            with the matching notification type switched off are skipped.
+            with the matching notification type switched off are skipped. You can also send the update to one
+            registered user only.
           </p>
 
           {docType === 'privacy_policy' ? (
@@ -605,6 +661,176 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
                 )}
               </p>
             </div>
+
+            <fieldset className="flex flex-col gap-3 rounded-2xl border border-border bg-background p-4">
+              <legend className="px-1 text-sm font-bold text-foreground">Send to</legend>
+              <div role="radiogroup" aria-label="Recipients" className="flex flex-col gap-2 sm:flex-row">
+                <label
+                  className={cn(
+                    'flex flex-1 cursor-pointer items-start gap-2.5 rounded-xl border px-3.5 py-3 text-sm transition-colors',
+                    audience === 'all'
+                      ? 'border-primary/40 bg-secondary/60'
+                      : 'border-border bg-card hover:bg-muted',
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="publish-audience"
+                    value="all"
+                    checked={audience === 'all'}
+                    onChange={() => {
+                      setAudience('all')
+                      closeConfirmOnEdit()
+                      setPublishMessage(null)
+                    }}
+                    className="mt-0.5 size-4 shrink-0 accent-primary"
+                  />
+                  <span className="min-w-0">
+                    <span className="block font-bold text-foreground">All eligible users</span>
+                    <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+                      Broadcast to every confirmed user with this notification turned on.
+                    </span>
+                  </span>
+                </label>
+
+                <label
+                  className={cn(
+                    'flex flex-1 cursor-pointer items-start gap-2.5 rounded-xl border px-3.5 py-3 text-sm transition-colors',
+                    audience === 'single'
+                      ? 'border-primary/40 bg-secondary/60'
+                      : 'border-border bg-card hover:bg-muted',
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="publish-audience"
+                    value="single"
+                    checked={audience === 'single'}
+                    onChange={() => {
+                      setAudience('single')
+                      closeConfirmOnEdit()
+                      setPublishMessage(null)
+                    }}
+                    className="mt-0.5 size-4 shrink-0 accent-primary"
+                  />
+                  <span className="min-w-0">
+                    <span className="block font-bold text-foreground">One registered user</span>
+                    <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+                      Send this email only to the registered user you pick.
+                    </span>
+                  </span>
+                </label>
+              </div>
+
+              {audience === 'single' ? (
+                selectedUser ? (
+                  <div className="flex flex-col gap-2 rounded-xl border border-primary/25 bg-secondary/60 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-foreground">
+                        {`${selectedUser.firstName} ${selectedUser.lastName}`.trim() || selectedUser.email}
+                      </p>
+                      <p className="mt-0.5 break-all text-[13px] text-muted-foreground">
+                        {selectedUser.email}
+                        {selectedUser.confirmed ? '' : ' · Email not confirmed'}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setSelectedUser(null)
+                        setUserQuery('')
+                        closeConfirmOnEdit()
+                      }}
+                      className="h-9 shrink-0 rounded-xl border-border bg-card px-3 text-xs font-bold text-foreground hover:bg-muted"
+                    >
+                      Choose someone else
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    <label htmlFor="publish-user-search" className="text-[13px] font-bold text-foreground">
+                      Find a registered user
+                    </label>
+                    <div className="relative">
+                      <Search
+                        className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                        aria-hidden
+                      />
+                      <Input
+                        id="publish-user-search"
+                        type="search"
+                        value={userQuery}
+                        onChange={(event) => {
+                          setUserQuery(event.target.value)
+                          closeConfirmOnEdit()
+                        }}
+                        placeholder="Search by name or email…"
+                        autoComplete="off"
+                        spellCheck={false}
+                        className="h-11 rounded-xl ps-10 text-sm [&::-webkit-search-cancel-button]:appearance-none"
+                      />
+                    </div>
+
+                    {debouncedUserQuery.length >= 2 ? (
+                      usersLoading ? (
+                        <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
+                          <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                          Searching registered users…
+                        </p>
+                      ) : userSearchError ? (
+                        <FormMessage tone="error">
+                          {userSearchError instanceof Error
+                            ? userSearchError.message
+                            : 'Could not search registered users. Try again.'}
+                        </FormMessage>
+                      ) : userResults && userResults.length > 0 ? (
+                        <ul className="flex flex-col gap-1.5">
+                          {userResults.map((user) => (
+                            <li key={user.id}>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedUser(user)
+                                  closeConfirmOnEdit()
+                                  setPublishMessage(null)
+                                }}
+                                className="flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-card px-3.5 py-2.5 text-left transition-colors hover:border-primary/40 hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+                              >
+                                <span className="min-w-0">
+                                  <span className="block truncate text-sm font-bold text-foreground">
+                                    {`${user.firstName} ${user.lastName}`.trim() || user.email}
+                                  </span>
+                                  <span className="block truncate text-[13px] text-muted-foreground">{user.email}</span>
+                                </span>
+                                <span
+                                  className={cn(
+                                    'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold',
+                                    user.confirmed
+                                      ? 'bg-secondary text-primary-deep'
+                                      : 'bg-destructive/10 text-destructive',
+                                  )}
+                                >
+                                  {user.confirmed ? 'Confirmed' : 'Unconfirmed'}
+                                </span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-[13px] text-muted-foreground">
+                          No registered users match &ldquo;{debouncedUserQuery}&rdquo;.
+                        </p>
+                      )
+                    ) : (
+                      <p className="text-[13px] text-muted-foreground">
+                        Type at least 2 characters to search by name or email.
+                      </p>
+                    )}
+                  </div>
+                )
+              ) : null}
+            </fieldset>
 
             {!isAnnouncement ? (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -770,10 +996,22 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
               <div className="flex flex-col gap-3 rounded-2xl border border-primary/25 bg-secondary p-4">
                 <p className="text-sm font-bold text-foreground">Confirm publish</p>
                 <p className="text-sm leading-relaxed text-muted-foreground">
-                  {isAnnouncement ? 'Announcement' : DOC_TYPE_LABELS[docType]} version{' '}
-                  <span className="font-bold text-foreground">{version.trim()}</span> will be recorded and emailed
-                  automatically from <span className="font-bold text-foreground">{selectedSender.email}</span> to every
-                  eligible registered user using the &ldquo;{selectedSender.fromName}&rdquo; sender name.
+                  {audience === 'single' && selectedUser ? (
+                    <>
+                      {isAnnouncement ? 'Announcement' : DOC_TYPE_LABELS[docType]} version{' '}
+                      <span className="font-bold text-foreground">{version.trim()}</span> will be recorded and emailed
+                      automatically from <span className="font-bold text-foreground">{selectedSender.email}</span> to{' '}
+                      <span className="break-all font-bold text-foreground">{selectedUser.email}</span> using the &ldquo;
+                      {selectedSender.fromName}&rdquo; sender name.
+                    </>
+                  ) : (
+                    <>
+                      {isAnnouncement ? 'Announcement' : DOC_TYPE_LABELS[docType]} version{' '}
+                      <span className="font-bold text-foreground">{version.trim()}</span> will be recorded and emailed
+                      automatically from <span className="font-bold text-foreground">{selectedSender.email}</span> to
+                      every eligible registered user using the &ldquo;{selectedSender.fromName}&rdquo; sender name.
+                    </>
+                  )}
                 </p>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <Button
@@ -785,12 +1023,12 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
                     {publishing ? (
                       <>
                         <Loader2 className="size-4 animate-spin" aria-hidden />
-                        Publishing &amp; sending…
+                        {audience === 'single' ? 'Sending…' : 'Publishing & sending…'}
                       </>
                     ) : (
                       <>
                         <Send className="size-4" aria-hidden />
-                        Publish &amp; send emails
+                        {audience === 'single' ? 'Send to this user' : 'Publish & send emails'}
                       </>
                     )}
                   </Button>
@@ -809,7 +1047,7 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
               <div className="flex flex-col gap-2 sm:flex-row">
                 <Button type="submit" disabled={publishing || sendingTest} className="h-12 flex-1 rounded-2xl text-[15px] font-bold">
                   <Send className="size-4" aria-hidden />
-                  Review &amp; publish
+                  {audience === 'single' ? 'Review & send' : 'Review & publish'}
                 </Button>
                 <Button
                   type="button"
@@ -942,7 +1180,7 @@ export function AdminNotificationsView({ adminEmail, config, versions }: AdminNo
                     label: 'Support',
                     email: config.supportEmail,
                     configured: config.supportConfigured,
-                    note: 'Contact alerts, auth links and policy updates.',
+                    note: 'Contact alerts, auth emails and policy updates.',
                   },
                 ]
               ).map((account) => (

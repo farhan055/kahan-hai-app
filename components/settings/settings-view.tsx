@@ -3,6 +3,7 @@
 import { BrandLockup } from '@/components/brand/brand-lockup'
 import { ExitSection, GuestMigrationSection, SyncSection } from '@/components/settings/account-section'
 import { BackupSection } from '@/components/settings/backup-section'
+import { PasswordSection } from '@/components/settings/password-section'
 import { PreferencesSection } from '@/components/settings/preferences-section'
 import { ProfileSection } from '@/components/settings/profile-section'
 import { useAppData } from '@/components/providers/app-data-provider'
@@ -23,6 +24,7 @@ export function SettingsView() {
       </header>
 
       <ProfileSection />
+      <PasswordSection />
       <BackupSection />
       <GuestMigrationSection />
       <SyncSection />

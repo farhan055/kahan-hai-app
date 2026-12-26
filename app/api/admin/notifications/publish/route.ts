@@ -40,11 +40,14 @@ export async function POST(request: Request) {
     ctaLabel: data.ctaLabel || undefined,
     ctaUrl: data.ctaUrl || undefined,
     publishedBy: null,
+    recipientUserId: data.audience === 'single' ? data.recipientUserId : null,
   })
 
   if (!result.ok) {
-    const alreadyExists = result.error.toLowerCase().includes('already published')
-    return NextResponse.json({ ok: false, error: result.error }, { status: alreadyExists ? 409 : 500 })
+    const conflict =
+      result.error.toLowerCase().includes('already published') ||
+      result.error.toLowerCase().includes('already received')
+    return NextResponse.json({ ok: false, error: result.error }, { status: conflict ? 409 : 500 })
   }
 
   return NextResponse.json(result)

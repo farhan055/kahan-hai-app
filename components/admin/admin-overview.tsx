@@ -1,3 +1,6 @@
+'use client'
+
+import { useState } from 'react'
 import Link from 'next/link'
 import {
   AlertTriangle,
@@ -5,13 +8,16 @@ import {
   Boxes,
   CircleCheck,
   Clock3,
+  Eye,
   LayoutDashboard,
   MailCheck,
   MessageSquare,
   ScrollText,
   Users,
 } from 'lucide-react'
+import { AdminInsightDialog, type InsightTarget } from '@/components/admin/admin-insight-dialog'
 import { AdminPageHeader } from '@/components/admin/admin-page-header'
+import { LogDetailDialog } from '@/components/admin/log-detail-dialog'
 import { buttonVariants } from '@/components/ui/button'
 import { DOC_TYPE_LABELS, KIND_LABELS, formatDate, formatDateTime, statusPillClasses } from '@/lib/admin/present'
 import type { AdminLogRow, AdminStats, AdminSupportRow, AdminVersionRow } from '@/lib/admin/types'
@@ -31,24 +37,42 @@ type StatCard = {
   note: string
   icon: typeof Users
   tone?: 'default' | 'warning' | 'success'
+  insight: InsightTarget
 }
 
 export function AdminOverview({ adminEmail, stats, versions, logs, supportMessages }: AdminOverviewProps) {
+  const [insight, setInsight] = useState<InsightTarget | null>(null)
+  const [viewLogId, setViewLogId] = useState<string | null>(null)
+
   const cards: StatCard[] = [
-    { label: 'Registered users', value: stats.users, note: 'Accounts with a profile', icon: Users },
-    { label: 'Items saved', value: stats.items, note: 'Across every room', icon: Boxes },
+    {
+      label: 'Registered users',
+      value: stats.users,
+      note: 'Accounts with a profile',
+      icon: Users,
+      insight: { kind: 'users' },
+    },
+    {
+      label: 'Items saved',
+      value: stats.items,
+      note: 'Across every room',
+      icon: Boxes,
+      insight: { kind: 'items' },
+    },
     {
       label: 'Emails sent',
       value: stats.sent,
       note: 'Delivered from all sender accounts',
       icon: MailCheck,
       tone: 'success',
+      insight: { kind: 'emails', status: 'sent' },
     },
     {
       label: 'Pending queue',
       value: stats.pending,
       note: stats.pending > 0 ? 'Waiting to be sent' : 'Queue is clear',
       icon: Clock3,
+      insight: { kind: 'emails', status: 'pending' },
     },
     {
       label: 'Failed deliveries',
@@ -56,8 +80,15 @@ export function AdminOverview({ adminEmail, stats, versions, logs, supportMessag
       note: stats.failed > 0 ? 'Open the log to retry' : 'No failures',
       icon: AlertTriangle,
       tone: stats.failed > 0 ? 'warning' : 'default',
+      insight: { kind: 'emails', status: 'failed' },
     },
-    { label: 'Support messages', value: stats.support, note: 'Sent from the contact form', icon: MessageSquare },
+    {
+      label: 'Support messages',
+      value: stats.support,
+      note: 'Sent from the contact form',
+      icon: MessageSquare,
+      insight: { kind: 'support' },
+    },
   ]
 
   return (
@@ -69,7 +100,7 @@ export function AdminOverview({ adminEmail, stats, versions, logs, supportMessag
         description={
           <>
             Welcome back, <span className="font-bold text-foreground">{adminEmail}</span>. Here is what is happening
-            across Kahan Hai? right now.
+            across Kahan Hai? right now. Use the eye icon on any card to see the full details behind it.
           </>
         }
         actions={
@@ -96,7 +127,10 @@ export function AdminOverview({ adminEmail, stats, versions, logs, supportMessag
         {cards.map((card) => {
           const Icon = card.icon
           return (
-            <div key={card.label} className="rounded-2xl border border-border bg-card p-4 shadow-soft sm:p-5">
+            <div
+              key={card.label}
+              className="flex flex-col rounded-2xl border border-border bg-card p-4 shadow-soft sm:p-5"
+            >
               <div className="flex items-start justify-between gap-2">
                 <p className="text-[11px] font-extrabold uppercase leading-tight tracking-[0.1em] text-muted-foreground">
                   {card.label}
@@ -122,7 +156,18 @@ export function AdminOverview({ adminEmail, stats, versions, logs, supportMessag
               >
                 {card.value.toLocaleString('en-GB')}
               </p>
-              <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{card.note}</p>
+              <div className="mt-1 flex items-end justify-between gap-2">
+                <p className="text-[13px] leading-snug text-muted-foreground">{card.note}</p>
+                <button
+                  type="button"
+                  onClick={() => setInsight(card.insight)}
+                  aria-label={`View ${card.label.toLowerCase()} details`}
+                  title={`View ${card.label.toLowerCase()} details`}
+                  className="grid size-8 shrink-0 place-items-center rounded-lg text-primary transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+                >
+                  <Eye className="size-4" aria-hidden />
+                </button>
+              </div>
             </div>
           )
         })}
@@ -135,7 +180,9 @@ export function AdminOverview({ adminEmail, stats, versions, logs, supportMessag
               <h2 id="overview-activity" className="text-lg font-extrabold tracking-tight text-foreground">
                 Recent email activity
               </h2>
-              <p className="mt-0.5 text-sm text-muted-foreground">The latest sends, queue items and failures.</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                The latest sends, queue items and failures. Tap the eye to read a full log.
+              </p>
             </div>
             <Link
               href="/admin/delivery-log"
@@ -159,18 +206,29 @@ export function AdminOverview({ adminEmail, stats, versions, logs, supportMessag
                     </p>
                     <p className="mt-0.5 truncate text-[13px] text-muted-foreground">{log.to_email}</p>
                   </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    <span
-                      className={cn(
-                        'inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize',
-                        statusPillClasses(log.status),
-                      )}
+                  <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex flex-col items-end gap-1">
+                      <span
+                        className={cn(
+                          'inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize',
+                          statusPillClasses(log.status),
+                        )}
+                      >
+                        {log.status}
+                      </span>
+                      <span className="whitespace-nowrap text-[11px] text-muted-foreground">
+                        {formatDateTime(log.sent_at ?? log.created_at)}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setViewLogId(log.id)}
+                      aria-label={`View complete delivery details for ${log.to_email}`}
+                      title="View complete log content"
+                      className="grid size-8 shrink-0 place-items-center rounded-lg text-primary transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
                     >
-                      {log.status}
-                    </span>
-                    <span className="whitespace-nowrap text-[11px] text-muted-foreground">
-                      {formatDateTime(log.sent_at ?? log.created_at)}
-                    </span>
+                      <Eye className="size-4" aria-hidden />
+                    </button>
                   </div>
                 </li>
               ))}
@@ -220,13 +278,24 @@ export function AdminOverview({ adminEmail, stats, versions, logs, supportMessag
       </div>
 
       <section aria-labelledby="overview-support" className="rounded-3xl border border-border bg-card shadow-card">
-        <div className="border-b border-border px-5 py-4 sm:px-6">
-          <h2 id="overview-support" className="text-lg font-extrabold tracking-tight text-foreground">
-            Latest support messages
-          </h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            The newest notes from the contact form on the public site.
-          </p>
+        <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6">
+          <div>
+            <h2 id="overview-support" className="text-lg font-extrabold tracking-tight text-foreground">
+              Latest support messages
+            </h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              The newest notes from the contact form on the public site.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setInsight({ kind: 'support' })}
+            aria-label="View all support messages"
+            title="View all support messages"
+            className="grid size-9 shrink-0 place-items-center rounded-xl text-primary transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+          >
+            <Eye className="size-4" aria-hidden />
+          </button>
         </div>
 
         {supportMessages.length === 0 ? (
@@ -259,6 +328,9 @@ export function AdminOverview({ adminEmail, stats, versions, logs, supportMessag
           </ul>
         )}
       </section>
+
+      <AdminInsightDialog target={insight} onClose={() => setInsight(null)} />
+      <LogDetailDialog logId={viewLogId} onClose={() => setViewLogId(null)} />
     </div>
   )
 }

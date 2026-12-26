@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { passwordProblem } from '@/lib/auth/messages'
 import { hashToken, isPlausibleToken } from '@/lib/auth/tokens'
+import { hashVerificationCode, isPlausibleVerificationCode } from '@/lib/auth/verification-code'
 import { createAdminClient } from '@/lib/email/send'
 
 export const runtime = 'nodejs'
@@ -21,7 +22,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: 'invalid_request' }, { status: 400 })
   }
 
-  if (!isPlausibleToken(token)) return invalidToken()
+  // Emailed emails carry a short verification token; older links used a 43-character URL token.
+  const tokenIsCode = isPlausibleVerificationCode(token)
+  if (!tokenIsCode && !isPlausibleToken(token)) return invalidToken()
 
   if (password.length > 72) {
     return NextResponse.json(
@@ -37,13 +40,14 @@ export async function POST(request: Request) {
 
   const nowIso = new Date().toISOString()
   const admin = createAdminClient()
+  const tokenHash = tokenIsCode ? hashVerificationCode(token) : hashToken(token)
 
   try {
-    // Claiming the row atomically makes each reset link single-use even under concurrent requests.
+    // Claiming the row atomically makes each reset token single-use even under concurrent requests.
     const { data, error: claimError } = await admin
       .from('password_reset_tokens')
       .update({ used_at: nowIso })
-      .eq('token_hash', hashToken(token))
+      .eq('token_hash', tokenHash)
       .is('used_at', null)
       .gt('expires_at', nowIso)
       .select('id, user_id')
@@ -57,7 +61,7 @@ export async function POST(request: Request) {
     const claimed = data as { id: string; user_id: string } | null
     if (!claimed) return invalidToken()
 
-    // Owning the reset link proves control of the inbox, so an unconfirmed account is confirmed too.
+    // Owning the reset token proves control of the inbox, so an unconfirmed account is confirmed too.
     const { error: updateError } = await admin.auth.admin.updateUserById(claimed.user_id, {
       password,
       email_confirm: true,

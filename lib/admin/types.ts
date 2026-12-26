@@ -22,6 +22,74 @@ export type AdminLogRow = {
   sent_at: string | null
 }
 
+export type AdminLogDetail = AdminLogRow & {
+  reply_to: string | null
+  provider_message_id: string | null
+  updated_at: string | null
+  dedupe_key: string | null
+  user_id: string | null
+  metadata: Record<string, unknown> | null
+  html: string
+  text: string
+}
+
+export type AdminUserOption = {
+  id: string
+  email: string
+  firstName: string
+  lastName: string
+  confirmed: boolean
+}
+
+export type AdminInsightKind = 'users' | 'items' | 'support' | 'emails'
+export type AdminInsightStatus = 'pending' | 'sent' | 'failed'
+
+export type AdminInsightUserRow = {
+  id: string
+  email: string
+  firstName: string
+  lastName: string
+  joinedAt: string | null
+  confirmed: boolean
+  lastSignInAt: string | null
+  itemsCount: number
+}
+
+export type AdminInsightItemRow = {
+  id: string
+  name: string
+  notes: string | null
+  exactLocation: string | null
+  room: string | null
+  location: string | null
+  category: string | null
+  isFavourite: boolean
+  createdAt: string
+  ownerEmail: string | null
+  ownerName: string | null
+}
+
+export type AdminInsightSupportRow = {
+  id: string
+  referenceId: string | null
+  name: string
+  email: string
+  subject: string
+  category: string
+  status: string
+  message: string
+  createdAt: string
+  userId: string | null
+}
+
+export type AdminInsightSuccess =
+  | { ok: true; type: 'users'; rows: AdminInsightUserRow[] }
+  | { ok: true; type: 'items'; rows: AdminInsightItemRow[] }
+  | { ok: true; type: 'support'; rows: AdminInsightSupportRow[] }
+  | { ok: true; type: 'emails'; rows: AdminLogRow[] }
+
+export type AdminInsightResponse = AdminInsightSuccess | { ok: false; error: string }
+
 export type AdminSupportRow = {
   id: string
   name: string
