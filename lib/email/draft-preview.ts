@@ -21,7 +21,7 @@ export function emailKindForDocument(documentType: NotificationDocumentType): Em
 }
 
 export function defaultSenderForDocument(documentType: NotificationDocumentType): TransportName {
-  return documentType === 'announcement' ? 'noreply' : 'support'
+  return documentType === 'announcement' ? 'team' : 'support'
 }
 
 function cleanText(value?: string): string {

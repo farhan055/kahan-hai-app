@@ -3,7 +3,7 @@ import type { CategoryRecord, ItemRecord, LocationRecord, ProfileRecord, RoomRec
 
 export type OutboxDraft =
   | { type: 'item.upsert'; item: ItemRecord }
-  | { type: 'item.delete'; id: string; imagePath: string | null }
+  | { type: 'item.delete'; id: string; imagePath: string | null; deletedAt?: string }
   | { type: 'category.upsert'; category: CategoryRecord }
   | { type: 'category.delete'; id: string }
   | { type: 'room.upsert'; room: RoomRecord }

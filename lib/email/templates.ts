@@ -559,7 +559,7 @@ function renderSupportAcknowledgement(data: EmailData, config: EmailConfig): Ren
 
   const html = layout({
     config,
-    senderEmail: config.noreplyEmail,
+    senderEmail: config.supportEmail,
     subject,
     preheader,
     eyebrow: 'Message received',
@@ -592,9 +592,11 @@ function renderSupportAcknowledgement(data: EmailData, config: EmailConfig): Ren
 }
 
 function renderTest(data: EmailData, config: EmailConfig): RenderedEmail {
-  const transport: TransportName = data.transport === 'support' ? 'support' : 'noreply'
-  const label = transport === 'support' ? 'Support' : 'No-reply'
-  const senderEmail = transport === 'support' ? config.supportEmail : config.noreplyEmail
+  const transport: TransportName =
+    data.transport === 'support' ? 'support' : data.transport === 'team' ? 'team' : 'noreply'
+  const label = transport === 'support' ? 'Support' : transport === 'team' ? 'Team Kahan Hai?' : 'No-reply'
+  const senderEmail =
+    transport === 'support' ? config.supportEmail : transport === 'team' ? config.teamEmail : config.noreplyEmail
   const recipient = sanitizeHeaderText(data.recipient, 254)
   const requestedBy = sanitizeHeaderText(data.requestedBy, 254)
   const firstName = sanitizeHeaderText(data.firstName, 60)
@@ -650,55 +652,57 @@ function renderPasswordReset(data: EmailData, config: EmailConfig): RenderedEmai
   const firstName = sanitizeHeaderText(data.firstName, 60)
   const name = firstName || 'there'
   const expiresLabel = renderAuthLinkExpiry(data.expiresInMinutes, 30)
-  const verificationCode = sanitizeHeaderText(data.verificationCode, 24).toUpperCase()
+  const digits = String(data.verificationCode ?? '').replace(/\D/g, '').slice(0, 6)
+  const verificationCode = digits.length === 6 ? digits : ''
+  const displayCode = verificationCode ? `${verificationCode.slice(0, 3)} ${verificationCode.slice(3)}` : ''
   const resetPageUrl = `${config.appUrl}/auth/reset-password`
-  const subject = 'Your Kahan Hai? password reset verification token'
-  const preheader = `Enter this single-use verification token within ${expiresLabel} to choose a new password.`
+  const subject = 'Your Kahan Hai? password reset code'
+  const preheader = `Enter this single-use 6-digit code within ${expiresLabel} to choose a new password.`
 
   const codeBlock = verificationCode
     ? callout(
         `<div style="text-align:center;padding:4px 0;">
-          <div style="font-size:11px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:${COLOR.muted};">Verification token</div>
-          <div style="margin-top:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:30px;font-weight:800;letter-spacing:5px;color:${COLOR.ink};">${escapeHtml(verificationCode)}</div>
+          <div style="font-size:11px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:${COLOR.muted};">Verification code</div>
+          <div style="margin-top:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:32px;font-weight:800;letter-spacing:6px;color:${COLOR.ink};">${escapeHtml(displayCode)}</div>
         </div>`,
       )
     : callout(
-        `<strong style="color:${COLOR.ink};">Your verification token was not included in this email copy.</strong> Open the reset page and request a fresh token to continue.`,
+        `<strong style="color:${COLOR.ink};">Your verification code was not included in this email copy.</strong> Open the reset page and request a fresh code to continue.`,
         'warn',
       )
 
   const bodyHtml = `
-    <p style="margin:0 0 14px 0;">We received a request to reset the password for your Kahan Hai? account. Enter the verification token below on the reset page to choose a new one.</p>
+    <p style="margin:0 0 14px 0;">We received a request to reset the password for your Kahan Hai? account. Enter the 6-digit verification code below on the reset page to choose a new one.</p>
     ${codeBlock}
     ${detailRows([
       { label: 'Expires', valueHtml: escapeHtml(`${expiresLabel} from now`) },
-      { label: 'Single use', valueHtml: 'The token stops working after it is used once.' },
+      { label: 'Single use', valueHtml: 'The code stops working after it is used once.' },
     ])}
     ${callout(`<strong style="color:${COLOR.ink};">Didn&apos;t request this?</strong> You can safely ignore this email — your password will stay the same. If these keep arriving, write to ${escapeHtml(config.supportEmail)}.`)}`
 
   const html = layout({
     config,
-    senderEmail: config.supportEmail,
+    senderEmail: config.noreplyEmail,
     subject,
     preheader,
     eyebrow: 'Password reset',
-    heading: 'Your password reset token',
+    heading: 'Your password reset code',
     introHtml: `<p style="margin:0 0 14px 0;">Hi ${escapeHtml(name)},</p>`,
     bodyHtml,
-    cta: { href: resetPageUrl, label: 'Enter verification token' },
+    cta: { href: resetPageUrl, label: 'Enter your code' },
   })
 
   const text = [
-    'Your Kahan Hai? password reset verification token',
+    'Your Kahan Hai? password reset code',
     '',
     `Hi ${name},`,
     '',
     ...(verificationCode
-      ? [`We received a request to reset the password for your Kahan Hai? account. Your verification token is:`, '', `    ${verificationCode}`, '']
-      : ['We received a request to reset the password for your Kahan Hai? account. Request a fresh token from the reset page.', '']),
+      ? [`We received a request to reset the password for your Kahan Hai? account. Your 6-digit verification code is:`, '', `    ${displayCode}`, '']
+      : ['We received a request to reset the password for your Kahan Hai? account. Request a fresh code from the reset page.', '']),
     `Enter it at ${resetPageUrl} within ${expiresLabel} to choose a new password.`,
     '',
-    "The token stops working after it is used once. If you didn't request this, you can safely ignore this email and your password will stay the same.",
+    "The code stops working after it is used once. If you didn't request this, you can safely ignore this email and your password will stay the same.",
     ...textFooter(config),
   ].join('\n')
 
@@ -720,7 +724,7 @@ function renderEmailVerification(data: EmailData, config: EmailConfig): Rendered
 
   const html = layout({
     config,
-    senderEmail: config.supportEmail,
+    senderEmail: config.noreplyEmail,
     subject,
     preheader,
     eyebrow: 'Confirm your email',
@@ -787,9 +791,14 @@ export function renderEmail(kind: EmailKind, data: EmailData, config: EmailConfi
 }
 
 export function getTransportForKind(kind: EmailKind, data: EmailData): TransportName {
-  if (kind === 'support_notification') return 'support'
-  if (kind === 'password_reset' || kind === 'email_verification') return 'support'
-  if (kind === 'test') return data.transport === 'support' ? 'support' : 'noreply'
+  if (kind === 'support_notification' || kind === 'support_acknowledgement') return 'support'
+  if (kind === 'privacy_update' || kind === 'terms_update') return 'support'
+  if (kind === 'announcement') return 'team'
+  if (kind === 'test') {
+    if (data.transport === 'support') return 'support'
+    if (data.transport === 'team') return 'team'
+    return 'noreply'
+  }
   return 'noreply'
 }
 
@@ -853,7 +862,7 @@ export function buildPreviewData(kind: EmailKind): EmailData {
     case 'password_reset':
       return {
         firstName: 'Ali',
-        verificationCode: 'K7QM-2XPD',
+        verificationCode: '482913',
         expiresInMinutes: 30,
       }
     case 'email_verification':
