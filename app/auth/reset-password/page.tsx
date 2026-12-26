@@ -4,7 +4,7 @@ import { ResetPasswordForm } from '@/components/auth/reset-password-form'
 
 export const metadata: Metadata = {
   title: 'Set a new password',
-  description: 'Choose a new password for your Kahan Hai? account.',
+  description: 'Enter your verification token and choose a new password for your Kahan Hai? account.',
 }
 
 export default async function ResetPasswordPage({
@@ -16,7 +16,10 @@ export default async function ResetPasswordPage({
   const token = typeof params.token === 'string' ? params.token : null
 
   return (
-    <AuthShell title="Set a new password" subtitle="Choose a password you'll remember. You'll use it to log in next time.">
+    <AuthShell
+      title="Set a new password"
+      subtitle="Enter the verification token from your email, then choose a password you'll remember."
+    >
       <ResetPasswordForm token={token} />
     </AuthShell>
   )

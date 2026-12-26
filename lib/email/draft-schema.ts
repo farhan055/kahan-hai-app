@@ -1,8 +1,15 @@
 import { z } from 'zod'
 
+const RECIPIENT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 export const notificationDraftSchema = z.object({
   documentType: z.enum(['privacy_policy', 'terms_of_service', 'announcement']),
   sender: z.enum(['noreply', 'support', 'team']).optional(),
+  audience: z.enum(['all', 'single']).optional().default('all'),
+  recipientUserId: z
+    .union([z.literal(''), z.string().trim().regex(RECIPIENT_ID_PATTERN, 'Choose a valid registered user.')])
+    .optional()
+    .default(''),
   version: z
     .string()
     .trim()
@@ -31,6 +38,14 @@ export type NotificationDraft = z.infer<typeof notificationDraftSchema>
 
 /** Draft validation shared by the publish workflow and the admin test-copy email. */
 export const publishDraftSchema = notificationDraftSchema.superRefine((data, ctx) => {
+  if (data.audience === 'single' && !data.recipientUserId) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['recipientUserId'],
+      message: 'Choose the registered user who should receive this email.',
+    })
+  }
+
   if (data.documentType !== 'announcement' && data.changes.filter(Boolean).length === 0) {
     ctx.addIssue({
       code: 'custom',

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireAdmin } from '@/lib/admin/auth'
+import { resolveAdminFirstName } from '@/lib/admin/insights'
 import { isTransportConfigured } from '@/lib/email/config'
 import { sendTestEmail } from '@/lib/email/send'
 import { describeTransportMissing } from '@/lib/email/transport'
@@ -32,7 +33,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: describeTransportMissing(transport) }, { status: 400 })
   }
 
-  const result = await sendTestEmail({ transport, recipient: admin.email, requestedBy: admin.email })
+  const firstName = await resolveAdminFirstName(admin.email)
+  const result = await sendTestEmail({ transport, recipient: admin.email, requestedBy: admin.email, firstName })
 
   return NextResponse.json(
     { ...result, recipient: admin.email },

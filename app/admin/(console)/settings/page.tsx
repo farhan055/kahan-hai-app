@@ -140,7 +140,7 @@ export default async function AdminSettingsPage() {
                 label: 'Support',
                 email: config.supportEmail,
                 ok: config.supportConfigured,
-                note: 'Contact alerts, auth links, Privacy Policy and Terms updates.',
+                note: 'Contact alerts, auth emails, Privacy Policy and Terms updates.',
               },
               {
                 label: 'Team Kahan Hai?',

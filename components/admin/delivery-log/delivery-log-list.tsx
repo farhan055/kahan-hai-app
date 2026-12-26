@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Loader2, RefreshCw, Trash2 } from 'lucide-react'
+import { Eye, Loader2, RefreshCw, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { KIND_LABELS, formatDateTime, statusPillClasses } from '@/lib/admin/present'
 import type { AdminLogRow } from '@/lib/admin/types'
@@ -52,6 +52,7 @@ type DeliveryLogListProps = {
   retryingId: string | null
   onTogglePage: (checked: boolean) => void
   onToggleRow: (id: string, checked: boolean) => void
+  onView: (log: AdminLogRow) => void
   onRetry: (id: string) => void
   onDelete: (log: AdminLogRow) => void
 }
@@ -66,6 +67,7 @@ export function DeliveryLogList({
   retryingId,
   onTogglePage,
   onToggleRow,
+  onView,
   onRetry,
   onDelete,
 }: DeliveryLogListProps) {
@@ -133,6 +135,16 @@ export function DeliveryLogList({
                   )}
 
                   <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onView(log)}
+                      aria-label={`View complete delivery details for ${log.to_email}`}
+                      title="View complete log content"
+                      className="grid size-9 place-items-center rounded-xl text-primary transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+                    >
+                      <Eye className="size-4" aria-hidden />
+                    </button>
+
                     {log.status === 'failed' ? (
                       <Button
                         type="button"
@@ -247,6 +259,16 @@ export function DeliveryLogList({
                   </td>
                   <td className="py-3">
                     <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => onView(log)}
+                        aria-label={`View complete delivery details for ${log.to_email}`}
+                        title="View complete log content"
+                        className="grid size-8 shrink-0 place-items-center rounded-lg text-primary transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+                      >
+                        <Eye className="size-4" aria-hidden />
+                      </button>
+
                       {log.status === 'failed' ? (
                         <Button
                           type="button"

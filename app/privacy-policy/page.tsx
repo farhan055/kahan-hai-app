@@ -103,7 +103,7 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          Guest mode lets you use Kahan Hai? without an account. When you choose “Continue without an account”:
+          Guest mode lets you use Kahan Hai? without an account. When you choose “Continue as guest”:
         </p>
         <ul>
           <li>

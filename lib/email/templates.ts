@@ -597,6 +597,7 @@ function renderTest(data: EmailData, config: EmailConfig): RenderedEmail {
   const senderEmail = transport === 'support' ? config.supportEmail : config.noreplyEmail
   const recipient = sanitizeHeaderText(data.recipient, 254)
   const requestedBy = sanitizeHeaderText(data.requestedBy, 254)
+  const firstName = sanitizeHeaderText(data.firstName, 60)
   const sentAt = formatTimestamp(data.sentAt)
   const subject = `SMTP test — ${label} account (${senderEmail})`
   const preheader = 'Test email sent from the Kahan Hai? admin console.'
@@ -618,13 +619,14 @@ function renderTest(data: EmailData, config: EmailConfig): RenderedEmail {
     preheader,
     eyebrow: 'Admin test',
     heading: `${label} email is working`,
-    introHtml: `<p style="margin:0 0 14px 0;">This test email was sent from <strong>${escapeHtml(senderEmail)}</strong> to confirm delivery through the ${escapeHtml(label.toLowerCase())} account.</p>`,
+    introHtml: `${firstName ? `<p style="margin:0 0 14px 0;">Hi ${escapeHtml(firstName)},</p>` : ''}<p style="margin:0 0 14px 0;">This test email was sent from <strong>${escapeHtml(senderEmail)}</strong> to confirm delivery through the ${escapeHtml(label.toLowerCase())} account.</p>`,
     bodyHtml,
   })
 
   const text = [
     `${label} email is working`,
     '',
+    ...(firstName ? [`Hi ${firstName},`, ''] : []),
     `This test email was sent from ${senderEmail} to ${recipient} at ${sentAt}.`,
     `Requested by: ${requestedBy}`,
     '',
@@ -648,15 +650,29 @@ function renderPasswordReset(data: EmailData, config: EmailConfig): RenderedEmai
   const firstName = sanitizeHeaderText(data.firstName, 60)
   const name = firstName || 'there'
   const expiresLabel = renderAuthLinkExpiry(data.expiresInMinutes, 30)
-  const actionUrl = safeHref(data.actionUrl, config.appUrl, '/auth/forgot-password')
-  const subject = 'Reset your Kahan Hai? password'
-  const preheader = `Use this single-use link within ${expiresLabel} to choose a new password.`
+  const verificationCode = sanitizeHeaderText(data.verificationCode, 24).toUpperCase()
+  const resetPageUrl = `${config.appUrl}/auth/reset-password`
+  const subject = 'Your Kahan Hai? password reset verification token'
+  const preheader = `Enter this single-use verification token within ${expiresLabel} to choose a new password.`
+
+  const codeBlock = verificationCode
+    ? callout(
+        `<div style="text-align:center;padding:4px 0;">
+          <div style="font-size:11px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:${COLOR.muted};">Verification token</div>
+          <div style="margin-top:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:30px;font-weight:800;letter-spacing:5px;color:${COLOR.ink};">${escapeHtml(verificationCode)}</div>
+        </div>`,
+      )
+    : callout(
+        `<strong style="color:${COLOR.ink};">Your verification token was not included in this email copy.</strong> Open the reset page and request a fresh token to continue.`,
+        'warn',
+      )
 
   const bodyHtml = `
-    <p style="margin:0 0 14px 0;">We received a request to reset the password for your Kahan Hai? account. Tap the button below to choose a new one.</p>
+    <p style="margin:0 0 14px 0;">We received a request to reset the password for your Kahan Hai? account. Enter the verification token below on the reset page to choose a new one.</p>
+    ${codeBlock}
     ${detailRows([
       { label: 'Expires', valueHtml: escapeHtml(`${expiresLabel} from now`) },
-      { label: 'Single use', valueHtml: 'The link stops working after it is used once.' },
+      { label: 'Single use', valueHtml: 'The token stops working after it is used once.' },
     ])}
     ${callout(`<strong style="color:${COLOR.ink};">Didn&apos;t request this?</strong> You can safely ignore this email — your password will stay the same. If these keep arriving, write to ${escapeHtml(config.supportEmail)}.`)}`
 
@@ -666,21 +682,23 @@ function renderPasswordReset(data: EmailData, config: EmailConfig): RenderedEmai
     subject,
     preheader,
     eyebrow: 'Password reset',
-    heading: 'Choose a new password',
+    heading: 'Your password reset token',
     introHtml: `<p style="margin:0 0 14px 0;">Hi ${escapeHtml(name)},</p>`,
     bodyHtml,
-    cta: { href: actionUrl, label: 'Reset my password' },
+    cta: { href: resetPageUrl, label: 'Enter verification token' },
   })
 
   const text = [
-    'Reset your password',
+    'Your Kahan Hai? password reset verification token',
     '',
     `Hi ${name},`,
     '',
-    `We received a request to reset the password for your Kahan Hai? account. Open this link within ${expiresLabel} to choose a new one:`,
-    actionUrl,
+    ...(verificationCode
+      ? [`We received a request to reset the password for your Kahan Hai? account. Your verification token is:`, '', `    ${verificationCode}`, '']
+      : ['We received a request to reset the password for your Kahan Hai? account. Request a fresh token from the reset page.', '']),
+    `Enter it at ${resetPageUrl} within ${expiresLabel} to choose a new password.`,
     '',
-    "The link stops working after it is used once. If you didn't request this, you can safely ignore this email and your password will stay the same.",
+    "The token stops working after it is used once. If you didn't request this, you can safely ignore this email and your password will stay the same.",
     ...textFooter(config),
   ].join('\n')
 
@@ -835,7 +853,7 @@ export function buildPreviewData(kind: EmailKind): EmailData {
     case 'password_reset':
       return {
         firstName: 'Ali',
-        actionUrl: '/auth/reset-password?token=preview-token',
+        verificationCode: 'K7QM-2XPD',
         expiresInMinutes: 30,
       }
     case 'email_verification':

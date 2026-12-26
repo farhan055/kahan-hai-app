@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { isValidEmail } from '@/lib/auth/messages'
 import { countRecentAuthEmails } from '@/lib/auth/rate-limit'
 import { createSecureToken, getClientIp, hashClientIp } from '@/lib/auth/tokens'
+import { resolveUserFirstName } from '@/lib/auth/user-name'
 import { getAppUrl } from '@/lib/email/config'
 import { createAdminClient, sendEmailVerificationLink } from '@/lib/email/send'
 
@@ -77,10 +78,11 @@ export async function POST(request: Request) {
     }
 
     const verifyUrl = `${getAppUrl()}/auth/verify-email?token=${encodeURIComponent(token)}`
+    const firstName = await resolveUserFirstName(admin, user.id, user.first_name ?? '')
     const sent = await sendEmailVerificationLink({
       userId: user.id,
       email: user.email,
-      firstName: user.first_name ?? '',
+      firstName,
       verifyUrl,
       expiresInMinutes: VERIFY_TTL_MINUTES,
       requestIpHash,

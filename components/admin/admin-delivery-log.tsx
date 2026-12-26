@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { AdminPageHeader } from '@/components/admin/admin-page-header'
 import { DeliveryLogList } from '@/components/admin/delivery-log/delivery-log-list'
+import { LogDetailDialog } from '@/components/admin/log-detail-dialog'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { FormMessage } from '@/components/ui/field'
@@ -155,6 +156,7 @@ export function AdminDeliveryLog({ initialData }: AdminDeliveryLogProps) {
   const [processMessage, setProcessMessage] = useState<ToneMessage>(null)
   const [actionMessage, setActionMessage] = useState<ToneMessage>(null)
   const [retryingId, setRetryingId] = useState<string | null>(null)
+  const [viewLogId, setViewLogId] = useState<string | null>(null)
 
   useEffect(() => {
     if (searchInput === appliedSearch) return
@@ -869,6 +871,7 @@ export function AdminDeliveryLog({ initialData }: AdminDeliveryLogProps) {
                 retryingId={retryingId}
                 onTogglePage={handleTogglePage}
                 onToggleRow={handleToggleRow}
+                onView={(log) => setViewLogId(log.id)}
                 onRetry={(id) => void handleRetry(id)}
                 onDelete={(log) => openDeleteDialog({ type: 'single', log })}
               />
@@ -934,6 +937,8 @@ export function AdminDeliveryLog({ initialData }: AdminDeliveryLogProps) {
           </>
         )}
       </section>
+
+      <LogDetailDialog logId={viewLogId} onClose={() => setViewLogId(null)} />
 
       <ConfirmDialog
         open={deleteIntent !== null}
