@@ -67,10 +67,24 @@ export function GoogleButton({ nextPath, context = 'login' }: GoogleButtonProps)
 
       const supabase = createClient()
       const isNative = Capacitor.isNativePlatform()
+      const redirectTo = authCallbackUrl()
+
+      // TEMPORARY DIAGNOSTIC: remove after debugging.
+      console.log(
+        '[KH-OAUTH-DEBUG]',
+        JSON.stringify({
+          isNativePlatform: Capacitor.isNativePlatform(),
+          platform: Capacitor.getPlatform(),
+          authCallbackUrl: authCallbackUrl(),
+          origin: window.location.origin,
+          redirectTo,
+        }),
+      )
+
       const { data, error: startError } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: authCallbackUrl(),
+          redirectTo,
           skipBrowserRedirect: isNative,
           queryParams: { prompt: 'select_account' },
         },
