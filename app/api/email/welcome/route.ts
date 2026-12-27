@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import { sendWelcomeOnce } from '@/lib/email/send'
+import { firstNameFromMetadata } from '@/lib/auth/user-name'
+import { createAdminClient, resolveRecipientFirstName, sendWelcomeOnce } from '@/lib/email/send'
 import { createClient } from '@/lib/supabase/server'
 
 export const runtime = 'nodejs'
@@ -16,8 +17,12 @@ export async function POST() {
       return NextResponse.json({ ok: false, status: 'unauthenticated' }, { status: 401 })
     }
 
-    const metadata = (user.user_metadata ?? {}) as { first_name?: unknown }
-    const firstName = typeof metadata.first_name === 'string' ? metadata.first_name : ''
+    let firstName = firstNameFromMetadata(user.user_metadata)
+    try {
+      firstName = await resolveRecipientFirstName(createAdminClient(), user.id, user.user_metadata)
+    } catch {
+      // Keep the sign-up metadata name when the profile lookup is unavailable.
+    }
 
     const result = await sendWelcomeOnce({ userId: user.id, email: user.email, firstName })
 

@@ -1,8 +1,14 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { getEmailConfig } from './config'
+import { cleanFirstName, firstNameFromMetadata, resolveUserFirstName } from '@/lib/auth/user-name'
+import { getEmailConfig, isTransportConfigured } from './config'
+import {
+  buildNotificationDraftEmailData,
+  defaultSenderForDocument,
+  emailKindForDocument,
+} from './draft-preview'
 import { renderEmail } from './templates'
-import { sendEmail } from './transport'
+import { describeTransportMissing, sendEmail } from './transport'
 import type {
   EmailConfig,
   EmailKind,
@@ -238,10 +244,43 @@ export async function retryEmailLog(id: string): Promise<RetryResult> {
 
 type AuthUserSummary = { id: string; email: string; firstName: string }
 
+async function loadProfileNames(admin: SupabaseClient): Promise<Map<string, string>> {
+  const names = new Map<string, string>()
+  const perPage = 1000
+
+  try {
+    for (let page = 0; page < 50; page += 1) {
+      const from = page * perPage
+      const { data, error } = await admin
+        .from('profiles')
+        .select('id, first_name')
+        .order('id', { ascending: true })
+        .range(from, from + perPage - 1)
+      if (error) throw new Error(error.message)
+
+      const rows = (data ?? []) as Array<{ id: string; first_name: string | null }>
+      for (const row of rows) {
+        const firstName = cleanFirstName(row.first_name)
+        if (firstName) names.set(row.id, firstName)
+      }
+      if (rows.length < perPage) break
+    }
+  } catch (error) {
+    console.error('[v0] Failed to load profile names', error instanceof Error ? error.message : error)
+  }
+
+  return names
+}
+
+function emailFirstName(profileNames: Map<string, string>, userId: string, metadata: unknown): string {
+  return profileNames.get(userId) ?? firstNameFromMetadata(metadata)
+}
+
 async function listConfirmedUsers(admin: SupabaseClient): Promise<{ users: AuthUserSummary[]; unconfirmed: number }> {
   const users: AuthUserSummary[] = []
   let unconfirmed = 0
   const perPage = 1000
+  const profileNames = await loadProfileNames(admin)
 
   for (let page = 1; page <= 50; page += 1) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage })
@@ -255,8 +294,7 @@ async function listConfirmedUsers(admin: SupabaseClient): Promise<{ users: AuthU
         unconfirmed += 1
         continue
       }
-      const metadata = (user.user_metadata ?? {}) as { first_name?: unknown }
-      const firstName = typeof metadata.first_name === 'string' ? metadata.first_name.trim().slice(0, 60) : ''
+      const firstName = emailFirstName(profileNames, user.id, user.user_metadata)
       users.push({ id: user.id, email, firstName })
     }
 
@@ -266,8 +304,31 @@ async function listConfirmedUsers(admin: SupabaseClient): Promise<{ users: AuthU
   return { users, unconfirmed }
 }
 
+async function getConfirmedUserById(admin: SupabaseClient, userId: string): Promise<AuthUserSummary | null> {
+  const { data, error } = await admin.auth.admin.getUserById(userId)
+  if (error || !data.user) return null
+
+  const user = data.user
+  const email = user.email?.trim()
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null
+  if (!user.email_confirmed_at && !user.confirmed_at) return null
+
+  const firstName = await resolveUserFirstName(admin, user.id, firstNameFromMetadata(user.user_metadata))
+  return { id: user.id, email, firstName }
+}
+
+/** Resolves the name used to greet an email recipient, preferring their saved profile name. */
+export async function resolveRecipientFirstName(
+  client: SupabaseClient,
+  userId: string,
+  metadata: unknown = null,
+): Promise<string> {
+  return resolveUserFirstName(client, userId, firstNameFromMetadata(metadata))
+}
+
 export type PublishInput = {
   documentType: NotificationDocumentType
+  sender?: TransportName
   version: string
   title: string
   summary: string
@@ -278,6 +339,8 @@ export type PublishInput = {
   ctaLabel?: string
   ctaUrl?: string
   publishedBy: string | null
+  /** When set, only this registered user is emailed instead of every eligible user. */
+  recipientUserId?: string | null
 }
 
 export type PublishResult =
@@ -286,6 +349,8 @@ export type PublishResult =
       versionId: string
       kind: EmailKind
       transport: TransportName
+      mode: 'broadcast' | 'single'
+      recipientEmail?: string
       queued: number
       sent: number
       failed: number
@@ -323,14 +388,13 @@ export async function publishNotification(input: PublishInput): Promise<PublishR
   const admin = createAdminClient()
   const config = getEmailConfig()
 
-  const kind: EmailKind =
-    input.documentType === 'privacy_policy'
-      ? 'privacy_update'
-      : input.documentType === 'terms_of_service'
-        ? 'terms_update'
-        : 'announcement'
+  const kind: EmailKind = emailKindForDocument(input.documentType)
 
-  const transport: TransportName = input.documentType === 'announcement' ? 'noreply' : 'support'
+  const transport: TransportName = input.sender ?? defaultSenderForDocument(input.documentType)
+
+  if (!isTransportConfigured(transport)) {
+    return { ok: false, error: describeTransportMissing(transport) }
+  }
 
   const prefColumn =
     input.documentType === 'privacy_policy'
@@ -338,6 +402,16 @@ export async function publishNotification(input: PublishInput): Promise<PublishR
       : input.documentType === 'terms_of_service'
         ? 'terms_updates'
         : 'product_updates'
+
+  const targetUserId = input.recipientUserId?.trim() || null
+  let singleTarget: AuthUserSummary | null = null
+
+  if (targetUserId) {
+    singleTarget = await getConfirmedUserById(admin, targetUserId)
+    if (!singleTarget) {
+      return { ok: false, error: 'That registered user could not be found or has not confirmed their email yet.' }
+    }
+  }
 
   const { data: versionRow, error: versionError } = await admin
     .from('notification_versions')
@@ -355,14 +429,70 @@ export async function publishNotification(input: PublishInput): Promise<PublishR
     .select('*')
     .single()
 
+  let versionId = versionRow ? String(versionRow.id) : ''
+
   if (versionError) {
     if (versionError.code === '23505') {
-      return { ok: false, error: `Version ${input.version} was already published for this document.` }
+      if (!singleTarget) {
+        return { ok: false, error: `Version ${input.version} was already published for this document.` }
+      }
+      // A targeted send may reuse the recorded version so a single user can be emailed separately.
+      const { data: existingVersion, error: existingError } = await admin
+        .from('notification_versions')
+        .select('id')
+        .eq('document_type', input.documentType)
+        .eq('version', input.version)
+        .maybeSingle()
+      if (existingError || !existingVersion) {
+        return { ok: false, error: `Version ${input.version} was already published for this document.` }
+      }
+      versionId = String(existingVersion.id)
+    } else {
+      return { ok: false, error: versionError.message }
     }
-    return { ok: false, error: versionError.message }
   }
 
-  const versionId = String(versionRow.id)
+  const buildMetadata = (firstName: string) => ({
+    versionId,
+    ...buildNotificationDraftEmailData({ ...input, sender: transport }, firstName),
+  })
+
+  if (singleTarget) {
+    const metadata = buildMetadata(singleTarget.firstName)
+    const result = await insertAndDeliver(
+      {
+        dedupeKey: `${input.documentType}:${input.version}:${singleTarget.id}`,
+        userId: singleTarget.id,
+        kind,
+        transport,
+        to: singleTarget.email,
+        replyTo: config.supportEmail,
+        metadata,
+      },
+      config,
+    )
+
+    if (result.duplicate) {
+      return { ok: false, error: `This user already received version ${input.version} of this update.` }
+    }
+
+    const sent = result.status === 'sent' ? 1 : 0
+    return {
+      ok: true,
+      versionId,
+      kind,
+      transport,
+      mode: 'single',
+      recipientEmail: singleTarget.email,
+      queued: 1,
+      sent,
+      failed: sent ? 0 : 1,
+      remaining: 0,
+      skipped: 0,
+      unconfirmed: 0,
+      totalUsers: 1,
+    }
+  }
 
   let queued = { count: 0, skipped: 0, unconfirmed: 0, totalUsers: 0 }
 
@@ -380,19 +510,7 @@ export async function publishNotification(input: PublishInput): Promise<PublishR
       prefMap.set(record.user_id, Boolean(record[prefColumn]))
     }
 
-    const baseMetadata = {
-      versionId,
-      documentType: input.documentType,
-      version: input.version,
-      title: input.title,
-      summary: input.summary,
-      changes: input.changes,
-      changeLevel: input.changeLevel,
-      effectiveDate: input.effectiveDate,
-      ctaLabel: input.ctaLabel ?? '',
-      ctaUrl: input.ctaUrl ?? '',
-      ...(input.documentType === 'announcement' ? { highlights: input.changes, body: input.body ?? '' } : {}),
-    }
+    const baseMetadata = buildMetadata('')
 
     const subject = renderEmail(kind, baseMetadata, config).subject
     const eligible = users.filter((user) => prefMap.get(user.id) !== false)
@@ -435,6 +553,7 @@ export async function publishNotification(input: PublishInput): Promise<PublishR
     versionId,
     kind,
     transport,
+    mode: 'broadcast',
     queued: queued.count,
     sent: delivery.sent,
     failed: delivery.failed,
@@ -453,29 +572,21 @@ type NotificationDraftInput = Omit<PublishInput, 'publishedBy'>
 export async function sendNotificationDraftTest(input: {
   recipient: string
   requestedBy: string
+  firstName?: string
   draft: NotificationDraftInput
 }): Promise<TestEmailResult> {
   const config = getEmailConfig()
   const { draft } = input
-  const kind: EmailKind =
-    draft.documentType === 'privacy_policy'
-      ? 'privacy_update'
-      : draft.documentType === 'terms_of_service'
-        ? 'terms_update'
-        : 'announcement'
+  const kind: EmailKind = emailKindForDocument(draft.documentType)
+
+  const transport: TransportName = draft.sender ?? defaultSenderForDocument(draft.documentType)
+
+  if (!isTransportConfigured(transport)) {
+    return { ok: false, error: describeTransportMissing(transport) }
+  }
 
   const metadata = {
-    documentType: draft.documentType,
-    version: draft.version,
-    title: draft.title,
-    summary: draft.summary,
-    changes: draft.changes,
-    changeLevel: draft.changeLevel,
-    effectiveDate: draft.effectiveDate,
-    ctaLabel: draft.ctaLabel ?? '',
-    ctaUrl: draft.ctaUrl ?? '',
-    ...(draft.documentType === 'announcement' ? { highlights: draft.changes, body: draft.body ?? '' } : {}),
-    firstName: '',
+    ...buildNotificationDraftEmailData({ ...draft, sender: transport }, cleanFirstName(input.firstName)),
     testMode: true,
     testRecipient: input.recipient,
     requestedBy: input.requestedBy,
@@ -486,7 +597,7 @@ export async function sendNotificationDraftTest(input: {
       dedupeKey: `test-update:${kind}:${randomUUID()}`,
       userId: null,
       kind,
-      transport: draft.documentType === 'announcement' ? 'noreply' : 'support',
+      transport,
       to: input.recipient,
       replyTo: config.supportEmail,
       metadata,
@@ -497,7 +608,12 @@ export async function sendNotificationDraftTest(input: {
   return result.status === 'sent' ? { ok: true } : { ok: false, error: result.error ?? 'The test copy could not be sent.' }
 }
 
-export async function sendTestEmail(input: { transport: TransportName; recipient: string; requestedBy: string }): Promise<TestEmailResult> {
+export async function sendTestEmail(input: {
+  transport: TransportName
+  recipient: string
+  requestedBy: string
+  firstName?: string
+}): Promise<TestEmailResult> {
   const config = getEmailConfig()
   const result = await insertAndDeliver(
     {
@@ -511,6 +627,7 @@ export async function sendTestEmail(input: { transport: TransportName; recipient
         transport: input.transport,
         recipient: input.recipient,
         requestedBy: input.requestedBy,
+        firstName: cleanFirstName(input.firstName),
         sentAt: new Date().toISOString(),
       },
     },
@@ -559,7 +676,7 @@ export async function sendSupportEmails(ticket: SupportTicketEmail): Promise<Sup
       dedupeKey: `support-ack:${ticket.referenceId}`,
       userId: ticket.userId,
       kind: 'support_acknowledgement',
-      transport: 'noreply',
+      transport: 'support',
       to: ticket.email,
       replyTo: config.supportEmail,
       metadata: {
@@ -590,7 +707,8 @@ type AuthLinkEmailInput = {
   userId: string
   email: string
   firstName: string
-  actionUrl: string
+  actionUrl?: string | null
+  verificationCode?: string
   expiresInMinutes: number
   requestIpHash: string | null
 }
@@ -600,12 +718,21 @@ type AuthLinkEmailInput = {
 async function sendAuthLinkEmail(input: AuthLinkEmailInput): Promise<AuthLinkEmailResult> {
   const config = getEmailConfig()
   const admin = createAdminClient()
-  const firstName = input.firstName.trim().slice(0, 60)
+  const firstName = cleanFirstName(input.firstName)
   const rendered = renderEmail(
     input.kind,
-    { firstName, actionUrl: input.actionUrl, expiresInMinutes: input.expiresInMinutes },
+    {
+      firstName,
+      actionUrl: input.actionUrl ?? '',
+      verificationCode: input.verificationCode ?? '',
+      expiresInMinutes: input.expiresInMinutes,
+    },
     config,
   )
+
+  // Account emails (welcome-style confirmations and password codes) go out from the No-reply account.
+  // Replies still reach the support inbox, and the single-use code is only kept in memory.
+  const transport: TransportName = 'noreply'
 
   const { data, error: insertError } = await admin
     .from('email_logs')
@@ -613,7 +740,7 @@ async function sendAuthLinkEmail(input: AuthLinkEmailInput): Promise<AuthLinkEma
       dedupe_key: `${input.kind}:${input.userId}:${randomUUID()}`,
       user_id: input.userId,
       kind: input.kind,
-      transport: 'support',
+      transport,
       to_email: input.email,
       reply_to: config.supportEmail,
       subject: rendered.subject,
@@ -622,6 +749,7 @@ async function sendAuthLinkEmail(input: AuthLinkEmailInput): Promise<AuthLinkEma
         firstName,
         expiresInMinutes: input.expiresInMinutes,
         requestIpHash: input.requestIpHash,
+        senderTransport: transport,
       },
     })
     .select('id')
@@ -633,7 +761,7 @@ async function sendAuthLinkEmail(input: AuthLinkEmailInput): Promise<AuthLinkEma
   }
 
   const result = await sendEmail({
-    transport: 'support',
+    transport,
     to: input.email,
     replyTo: config.supportEmail,
     subject: rendered.subject,
@@ -659,11 +787,11 @@ async function sendAuthLinkEmail(input: AuthLinkEmailInput): Promise<AuthLinkEma
   return result.ok ? { ok: true } : { ok: false, error: result.error ?? 'The email could not be sent.' }
 }
 
-export function sendPasswordResetLink(input: {
+export function sendPasswordResetToken(input: {
   userId: string
   email: string
   firstName: string
-  resetUrl: string
+  code: string
   expiresInMinutes: number
   requestIpHash: string | null
 }): Promise<AuthLinkEmailResult> {
@@ -672,7 +800,8 @@ export function sendPasswordResetLink(input: {
     userId: input.userId,
     email: input.email,
     firstName: input.firstName,
-    actionUrl: input.resetUrl,
+    actionUrl: null,
+    verificationCode: input.code,
     expiresInMinutes: input.expiresInMinutes,
     requestIpHash: input.requestIpHash,
   })

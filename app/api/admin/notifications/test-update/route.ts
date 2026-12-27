@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { requireAdmin } from '@/lib/admin/auth'
+import { resolveAdminFirstName } from '@/lib/admin/insights'
 import { publishDraftSchema } from '@/lib/email/draft-schema'
 import { sendNotificationDraftTest } from '@/lib/email/send'
 
@@ -26,10 +27,24 @@ export async function POST(request: Request) {
   }
 
   const data = parsed.data
+  const firstName = await resolveAdminFirstName(admin.email)
   const result = await sendNotificationDraftTest({
     recipient: admin.email,
     requestedBy: admin.email,
-    draft: { ...data, changes: data.changes.filter(Boolean) },
+    firstName,
+    draft: {
+      documentType: data.documentType,
+      sender: data.sender,
+      version: data.version,
+      title: data.title,
+      summary: data.summary,
+      changes: data.changes.filter(Boolean),
+      changeLevel: data.changeLevel,
+      effectiveDate: data.effectiveDate,
+      body: data.body,
+      ctaLabel: data.ctaLabel,
+      ctaUrl: data.ctaUrl,
+    },
   })
 
   return NextResponse.json({ ...result, recipient: admin.email }, { status: result.ok ? 200 : 502 })

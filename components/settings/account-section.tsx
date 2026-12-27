@@ -4,12 +4,15 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
+  CloudOff,
   CloudUpload,
   Loader2,
+  LogIn,
   LogOut,
   RefreshCw,
   ShieldCheck,
   Smartphone,
+  TriangleAlert,
   UserPlus,
 } from 'lucide-react'
 import { useAppData } from '@/components/providers/app-data-provider'
@@ -18,9 +21,10 @@ import { Button } from '@/components/ui/button'
 import { FormMessage } from '@/components/ui/field'
 import { clearGuestMode } from '@/lib/auth/guest'
 import { createClient } from '@/lib/supabase/client'
+import { describeSync, formatSyncTime } from '@/lib/sync-status'
 
 export function SyncSection() {
-  const { mode, online, syncState, pendingCount, lastSyncError, refresh } = useAppData()
+  const { mode, online, syncState, pendingCount, lastSyncError, lastSyncAt, refresh } = useAppData()
   const [refreshing, setRefreshing] = useState(false)
 
   async function handleSync() {
@@ -66,11 +70,22 @@ export function SyncSection() {
     )
   }
 
-  let statusText = 'Everything is synced.'
-  if (syncState === 'syncing' || refreshing) statusText = 'Syncing your changes…'
-  else if (!online || syncState === 'offline') statusText = 'Offline — changes are saved on this device and will sync later.'
-  else if (syncState === 'error') statusText = 'The last sync did not finish. Try “Sync now”.'
-  else if (pendingCount > 0) statusText = `${pendingCount} ${pendingCount === 1 ? 'change is' : 'changes are'} waiting to sync.`
+  const status = describeSync({
+    syncState: refreshing ? 'syncing' : syncState,
+    online,
+    pendingCount,
+    lastSyncError,
+    lastSyncAt,
+  })
+
+  let statusIcon = <ShieldCheck className="size-4 shrink-0 text-primary" aria-hidden />
+  if (status.key === 'syncing') statusIcon = <RefreshCw className="size-4 shrink-0 animate-spin text-primary" aria-hidden />
+  else if (status.key === 'pending') statusIcon = <RefreshCw className="size-4 shrink-0 text-primary" aria-hidden />
+  else if (status.key === 'offline') statusIcon = <CloudOff className="size-4 shrink-0 text-primary" aria-hidden />
+  else if (status.key === 'failed') statusIcon = <TriangleAlert className="size-4 shrink-0 text-destructive" aria-hidden />
+  else if (status.key === 'auth') statusIcon = <LogIn className="size-4 shrink-0 text-primary" aria-hidden />
+
+  const lastSyncedLabel = formatSyncTime(lastSyncAt)
 
   return (
     <SettingsCard
@@ -81,30 +96,74 @@ export function SyncSection() {
     >
       <div className="flex flex-col gap-4">
         <div className="rounded-2xl bg-muted p-4">
-          <p className="text-[15px] font-bold text-foreground">Cloud sync</p>
-          <p role="status" aria-live="polite" className="mt-1 text-sm leading-relaxed text-muted-foreground">
-            {statusText}
+          <p className="flex items-center gap-2 text-[15px] font-bold text-foreground">
+            {statusIcon}
+            Cloud sync
           </p>
-          {lastSyncError && syncState === 'error' ? (
-            <p className="mt-2 break-words text-[13px] leading-relaxed text-destructive">{lastSyncError}</p>
+          <p role="status" aria-live="polite" className="mt-1 text-sm font-semibold text-foreground">
+            {status.title}
+          </p>
+          <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">{status.detail}</p>
+
+          <dl className="mt-3 grid gap-2 border-t border-border/70 pt-3 text-[13px] sm:grid-cols-2">
+            <div className="flex flex-col gap-0.5">
+              <dt className="font-semibold text-muted-foreground">Last successful sync</dt>
+              <dd className="font-bold text-foreground">{lastSyncedLabel ?? 'Not yet'}</dd>
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <dt className="font-semibold text-muted-foreground">Pending changes</dt>
+              <dd className="font-bold text-foreground">{pendingCount}</dd>
+            </div>
+          </dl>
+
+          {lastSyncError ? (
+            <p className="mt-3 break-words rounded-xl bg-destructive/5 px-3 py-2 text-[13px] leading-relaxed text-destructive">
+              <span className="font-bold">Last sync error: </span>
+              {lastSyncError}
+            </p>
           ) : null}
         </div>
 
-        <div>
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="outline"
             onClick={() => void handleSync()}
-            disabled={refreshing || syncState === 'syncing' || !online}
+            disabled={refreshing || syncState === 'syncing' || !online || syncState === 'auth'}
             className="h-11 rounded-xl border-border bg-card px-5 text-sm font-bold text-foreground hover:bg-muted"
           >
             <RefreshCw className={refreshing || syncState === 'syncing' ? 'size-4 animate-spin' : 'size-4'} aria-hidden />
             Sync now
           </Button>
-          {!online ? (
-            <p className="mt-2 text-[13px] text-muted-foreground">You are offline. Syncing will be available once you reconnect.</p>
+
+          {status.key === 'failed' ? (
+            <Button
+              type="button"
+              onClick={() => void handleSync()}
+              disabled={refreshing || !online}
+              className="h-11 rounded-xl px-5 text-sm font-bold"
+            >
+              <RefreshCw className={refreshing ? 'size-4 animate-spin' : 'size-4'} aria-hidden />
+              Retry sync
+            </Button>
+          ) : null}
+
+          {syncState === 'auth' ? (
+            <Link
+              href="/auth/login"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary-strong"
+            >
+              <LogIn className="size-4" aria-hidden />
+              Log in again
+            </Link>
           ) : null}
         </div>
+
+        {!online ? (
+          <p className="text-[13px] text-muted-foreground">
+            You are offline. Changes stay saved on this device and sync when you reconnect.
+          </p>
+        ) : null}
       </div>
     </SettingsCard>
   )

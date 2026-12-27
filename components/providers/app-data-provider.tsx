@@ -23,6 +23,7 @@ import {
   drainOutbox,
   fetchCloudSnapshot,
   fetchSignedUrls,
+  isAuthIssue,
   isNetworkIssue,
   signedUrlToDataUrl,
 } from '@/lib/offline/cloud'
@@ -51,9 +52,10 @@ import type {
 
 const GUEST_SCOPE = 'guest'
 const EMPTY_PROFILE: ProfileRecord = { firstName: '', lastName: '' }
+const AUTH_ERROR_MESSAGE = 'Your session has expired. Log in again to keep syncing.'
 
 export type AuthMode = 'cloud' | 'guest'
-export type SyncState = 'idle' | 'syncing' | 'offline' | 'error'
+export type SyncState = 'idle' | 'syncing' | 'offline' | 'error' | 'auth'
 export type AuthUser = { id: string; email: string; firstName?: string; lastName?: string }
 
 export type AddItemResult = { ok: true; id: string } | { ok: false; error: string }
@@ -78,6 +80,7 @@ type AppDataValue = {
   online: boolean
   pendingCount: number
   lastSyncError: string | null
+  lastSyncAt: string | null
   preferences: AppPreferences
   hasGuestData: boolean
   imageCacheVersion: number
@@ -182,10 +185,12 @@ export function AppDataProvider({
   const [rooms, setRooms] = useState<RoomRecord[]>([])
   const [locations, setLocations] = useState<LocationRecord[]>([])
   const [profile, setProfile] = useState<ProfileRecord>(EMPTY_PROFILE)
-  const [syncState, setSyncState] = useState<SyncState>('idle')
+  // Cloud accounts start as "syncing" so the UI never claims "Synced" before the first sync finishes.
+  const [syncState, setSyncState] = useState<SyncState>(mode === 'cloud' ? 'syncing' : 'idle')
   const [online, setOnline] = useState(true)
   const [pendingCount, setPendingCount] = useState(0)
   const [lastSyncError, setLastSyncError] = useState<string | null>(null)
+  const [lastSyncAt, setLastSyncAt] = useState<string | null>(null)
   const [preferences, setPreferences] = useState<AppPreferences>(DEFAULT_PREFERENCES)
   const [hasGuestData, setHasGuestData] = useState(false)
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({})
@@ -202,7 +207,44 @@ export function AppDataProvider({
   const syncingRef = useRef(false)
   const rerunRef = useRef(false)
   const bulkRef = useRef(0)
+  const authFailedRef = useRef(false)
+  const retryTimerRef = useRef<number | null>(null)
+  const retryAttemptRef = useRef(0)
+  // Background retries keep the current status on screen instead of flashing "Syncing…".
+  const quietRetryRef = useRef(false)
   const syncRef = useRef<() => Promise<void>>(async () => {})
+
+  const clearRetryTimer = useCallback(() => {
+    if (retryTimerRef.current !== null) {
+      window.clearTimeout(retryTimerRef.current)
+      retryTimerRef.current = null
+    }
+  }, [])
+
+  // Temporary failures retry with capped exponential backoff; manual syncs and the online
+  // event reset the sequence.
+  const scheduleRetry = useCallback(() => {
+    if (mode !== 'cloud' || authFailedRef.current) return
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return
+    if (retryTimerRef.current !== null) return
+
+    const delay = Math.min(60_000, 4_000 * 2 ** Math.min(retryAttemptRef.current, 4))
+    retryAttemptRef.current += 1
+    retryTimerRef.current = window.setTimeout(() => {
+      retryTimerRef.current = null
+      quietRetryRef.current = true
+      void syncRef.current()
+    }, delay)
+  }, [mode])
+
+  useEffect(() => {
+    return () => {
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current)
+        retryTimerRef.current = null
+      }
+    }
+  }, [])
 
   const setItemsBoth = useCallback((next: ItemRecord[]) => {
     itemsRef.current = next
@@ -267,17 +309,35 @@ export function AppDataProvider({
     }
 
     syncingRef.current = true
-    setSyncState('syncing')
+    const isBackgroundRetry = quietRetryRef.current
+    quietRetryRef.current = false
+    if (!isBackgroundRetry) setSyncState('syncing')
     const supabase = createClient()
+
+    const stopForAuth = (message: string | null) => {
+      authFailedRef.current = true
+      clearRetryTimer()
+      setLastSyncError(AUTH_ERROR_MESSAGE)
+      setSyncState('auth')
+      return message
+    }
 
     try {
       const drainSnapshot = await drainOutbox(supabase, user.id, db)
       setLastSyncError(drainSnapshot.lastError)
 
+      if (drainSnapshot.authIssue) {
+        stopForAuth(drainSnapshot.lastError)
+        pendingRef.current = drainSnapshot.remaining
+        setPendingCount(drainSnapshot.remaining)
+        return
+      }
+
       if (drainSnapshot.networkIssue) {
         pendingRef.current = drainSnapshot.remaining
         setPendingCount(drainSnapshot.remaining)
         setSyncState('offline')
+        scheduleRetry()
         return
       }
 
@@ -287,10 +347,17 @@ export function AppDataProvider({
       for (let round = 0; remaining > 0 && round < 4; round += 1) {
         const next = await drainOutbox(supabase, user.id, db)
         if (next.lastError) setLastSyncError(next.lastError)
+        if (next.authIssue) {
+          stopForAuth(next.lastError)
+          pendingRef.current = next.remaining
+          setPendingCount(next.remaining)
+          return
+        }
         if (next.networkIssue) {
           pendingRef.current = next.remaining
           setPendingCount(next.remaining)
           setSyncState('offline')
+          scheduleRetry()
           return
         }
         remaining = next.remaining
@@ -328,6 +395,9 @@ export function AppDataProvider({
         locations: snapshot.locations,
       })
       await setMeta(db, 'profile', snapshot.profile)
+      // Recorded only after every queued write and the confirming cloud read both succeeded.
+      const syncedAt = new Date().toISOString()
+      await setMeta(db, 'lastSyncAt', syncedAt)
 
       setItemsBoth(sortItems(mergedItems))
       setCategoriesBoth(snapshot.categories)
@@ -338,13 +408,25 @@ export function AppDataProvider({
       pendingRef.current = 0
       setPendingCount(0)
       setStatus('ready')
+      setLastSyncError(null)
+      setLastSyncAt(syncedAt)
       setSyncState('idle')
+      authFailedRef.current = false
+      retryAttemptRef.current = 0
+      clearRetryTimer()
       void signMissingImages(mergedItems)
     } catch (error) {
       console.error('[v0] sync failed', error)
-      setLastSyncError(error instanceof Error ? error.message : String(error))
-      const offline = typeof navigator !== 'undefined' && navigator.onLine === false
-      setSyncState(offline || isNetworkIssue(error) ? 'offline' : 'error')
+
+      if (isAuthIssue(error)) {
+        stopForAuth(error instanceof Error ? error.message : null)
+      } else {
+        setLastSyncError(error instanceof Error ? error.message : String(error))
+        const offline = typeof navigator !== 'undefined' && navigator.onLine === false
+        setSyncState(offline || isNetworkIssue(error) ? 'offline' : 'error')
+        scheduleRetry()
+      }
+
       try {
         const remaining = await db.count('outbox')
         pendingRef.current = remaining
@@ -361,7 +443,17 @@ export function AppDataProvider({
         }, 60)
       }
     }
-  }, [mode, user, setCategoriesBoth, setItemsBoth, setLocationsBoth, setRoomsBoth, signMissingImages])
+  }, [
+    mode,
+    user,
+    setCategoriesBoth,
+    setItemsBoth,
+    setLocationsBoth,
+    setRoomsBoth,
+    signMissingImages,
+    scheduleRetry,
+    clearRetryTimer,
+  ])
 
   useEffect(() => {
     syncRef.current = syncNow
@@ -378,19 +470,29 @@ export function AppDataProvider({
         db = await openScopeDb(scope)
       } catch (error) {
         console.error('[v0] could not open local database', error)
-        if (!cancelled) setStatus('ready')
+        if (!cancelled) {
+          setStatus('ready')
+          if (mode === 'cloud') {
+            setLastSyncError(error instanceof Error ? error.message : 'Local storage is unavailable on this device.')
+            setSyncState('error')
+          }
+        }
         return
       }
       dbRef.current = db
 
-      const [cachedItems, cachedCategories, cachedRooms, cachedLocations, cachedProfile] = await Promise.all([
-        db.getAll('items'),
-        db.getAll('categories'),
-        db.getAll('rooms'),
-        db.getAll('locations'),
-        getMeta<ProfileRecord>(db, 'profile', EMPTY_PROFILE),
-      ])
+      const [cachedItems, cachedCategories, cachedRooms, cachedLocations, cachedProfile, cachedLastSyncAt] =
+        await Promise.all([
+          db.getAll('items'),
+          db.getAll('categories'),
+          db.getAll('rooms'),
+          db.getAll('locations'),
+          getMeta<ProfileRecord>(db, 'profile', EMPTY_PROFILE),
+          getMeta<string | null>(db, 'lastSyncAt', null),
+        ])
       if (cancelled) return
+
+      if (cachedLastSyncAt) setLastSyncAt(cachedLastSyncAt)
 
       if (mode === 'guest') {
         if (cachedCategories.length === 0 && cachedRooms.length === 0 && cachedLocations.length === 0) {
@@ -445,11 +547,18 @@ export function AppDataProvider({
 
     const handleOnline = () => {
       setOnline(true)
-      if (mode === 'cloud' && dbRef.current) void syncRef.current()
+      if (mode !== 'cloud' || !dbRef.current) return
+      // A fresh connection starts a clean retry sequence.
+      clearRetryTimer()
+      retryAttemptRef.current = 0
+      authFailedRef.current = false
+      void syncRef.current()
     }
     const handleOffline = () => {
       setOnline(false)
-      if (mode === 'cloud') setSyncState('offline')
+      if (mode !== 'cloud') return
+      clearRetryTimer()
+      setSyncState('offline')
     }
     const handleVisibility = () => {
       if (document.visibilityState === 'visible' && mode === 'cloud' && pendingRef.current > 0 && navigator.onLine) {
@@ -466,7 +575,7 @@ export function AppDataProvider({
       window.removeEventListener('offline', handleOffline)
       document.removeEventListener('visibilitychange', handleVisibility)
     }
-  }, [mode])
+  }, [mode, clearRetryTimer])
 
   const persistAndQueue = useCallback(
     async (db: ScopeDb, draft: OutboxDraft) => {
@@ -475,6 +584,11 @@ export function AppDataProvider({
       pendingRef.current += 1
       setPendingCount(pendingRef.current)
       if (bulkRef.current > 0) return
+      if (authFailedRef.current) {
+        // Keep queueing locally; the queue drains once the user logs in again.
+        setSyncState('auth')
+        return
+      }
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         setSyncState('offline')
         return
@@ -648,7 +762,12 @@ export function AppDataProvider({
 
       await db.delete('items', id)
       setItemsBoth(itemsRef.current.filter((item) => item.id !== id))
-      await persistAndQueue(db, { type: 'item.delete', id, imagePath: existing.imagePath })
+      await persistAndQueue(db, {
+        type: 'item.delete',
+        id,
+        imagePath: existing.imagePath,
+        deletedAt: new Date().toISOString(),
+      })
       return { ok: true }
     },
     [persistAndQueue, setItemsBoth],
@@ -1135,6 +1254,7 @@ export function AppDataProvider({
       online,
       pendingCount,
       lastSyncError,
+      lastSyncAt,
       preferences,
       hasGuestData,
       imageCacheVersion,
@@ -1169,6 +1289,7 @@ export function AppDataProvider({
       online,
       pendingCount,
       lastSyncError,
+      lastSyncAt,
       preferences,
       hasGuestData,
       imageCacheVersion,

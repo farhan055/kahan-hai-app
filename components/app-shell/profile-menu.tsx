@@ -11,7 +11,7 @@ import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 
 const MENU_ITEM_CLASSES =
-  'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15'
+  'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15'
 
 export function ProfileMenu() {
   const { mode, user, profile } = useAppData()
@@ -84,12 +84,12 @@ export function ProfileMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls="account-menu"
-        className="flex items-center gap-2 rounded-full border border-border bg-card py-1 pl-1 pr-2 shadow-soft transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+        className="flex items-center gap-2 rounded-full border border-border bg-card py-1 ps-1 pe-2 shadow-soft transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
       >
         <span className={avatarClasses} aria-hidden>
           {renderAvatar()}
         </span>
-        <span className="hidden text-left sm:block">
+        <span className="hidden text-start sm:block">
           <span className="block max-w-36 truncate text-sm font-bold leading-tight text-foreground">
             {displayName}
           </span>
@@ -111,7 +111,7 @@ export function ProfileMenu() {
           id="account-menu"
           role="menu"
           aria-label="Account"
-          className="absolute right-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-border bg-card p-2 shadow-card"
+          className="absolute end-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-border bg-card p-2 shadow-card"
         >
           <div className="flex items-center gap-3 rounded-xl bg-muted/70 px-3 py-3">
             <span className={cn(avatarClasses, 'size-10')} aria-hidden>
@@ -175,7 +175,7 @@ export function ProfileMenu() {
             role="menuitem"
             onClick={() => void handleExit()}
             disabled={busy}
-            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-semibold text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-destructive/15 disabled:opacity-60"
+            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-sm font-semibold text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-destructive/15 disabled:opacity-60"
           >
             <LogOut className="size-4" aria-hidden />
             {busy ? 'Please wait…' : isGuest ? 'Exit guest mode' : 'Log out'}

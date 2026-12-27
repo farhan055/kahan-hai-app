@@ -63,6 +63,15 @@ export function isNetworkIssue(error: unknown) {
   return /failed to fetch|network|offline|load failed|fetch failed|econnrefused|timeout|aborted/i.test(message)
 }
 
+/** True when Supabase rejected the request because the auth session is missing or expired. */
+export function isAuthIssue(error: unknown) {
+  const syncError = toSyncError(error)
+  if (syncError.code === 'PGRST301' || syncError.code === '401') return true
+  return /jwt expired|invalid jwt|refresh token|not authenticated|auth session missing|session.*expired/i.test(
+    syncError.message,
+  )
+}
+
 export async function fetchCloudSnapshot(supabase: SupabaseClient, userId: string): Promise<CloudSnapshot> {
   const [itemsRes, categoriesRes, roomsRes, locationsRes, profileRes] = await Promise.all([
     supabase.from('items').select('*').order('created_at', { ascending: false }),
@@ -124,10 +133,38 @@ export async function fetchCloudSnapshot(supabase: SupabaseClient, userId: strin
   }
 }
 
+function toIsoTimestamp(value: string): string {
+  const parsed = Date.parse(value)
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : new Date().toISOString()
+}
+
+// A stable, content-derived path means retrying a failed sync rewrites the same object
+// instead of leaking duplicate files in the bucket.
+async function imageContentHash(dataUrl: string): Promise<string> {
+  try {
+    const bytes = new TextEncoder().encode(dataUrl)
+    const digest = await crypto.subtle.digest('SHA-256', bytes)
+    return Array.from(new Uint8Array(digest))
+      .slice(0, 8)
+      .map((byte) => byte.toString(16).padStart(2, '0'))
+      .join('')
+  } catch {
+    let hash = 0x811c9dc5
+    for (let index = 0; index < dataUrl.length; index += 1) {
+      hash ^= dataUrl.charCodeAt(index)
+      hash = Math.imul(hash, 0x01000193)
+    }
+    return (hash >>> 0).toString(16)
+  }
+}
+
 async function uploadItemImage(supabase: SupabaseClient, userId: string, itemId: string, dataUrl: string) {
   const blob = dataUrlToBlob(dataUrl)
-  const path = `${userId}/${itemId}/${crypto.randomUUID()}.jpg`
-  const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg' })
+  const hash = await imageContentHash(dataUrl)
+  const path = `${userId}/${itemId}/${hash}.jpg`
+  const { error } = await supabase.storage
+    .from(BUCKET)
+    .upload(path, blob, { contentType: 'image/jpeg', upsert: true })
   if (error) throw toSyncError(error)
   return path
 }
@@ -138,24 +175,29 @@ async function removeItemImages(supabase: SupabaseClient, paths: string[]) {
   if (error) console.warn('[v0] image cleanup failed:', error.message)
 }
 
+type ItemServerRow = { image_path: string | null; updated_at: string }
+
+async function loadServerItem(supabase: SupabaseClient, id: string): Promise<ItemServerRow | null> {
+  const { data, error } = await supabase.from('items').select('image_path, updated_at').eq('id', id).maybeSingle()
+  if (error) throw toSyncError(error)
+  return (data as ItemServerRow | null) ?? null
+}
+
 async function applyItemUpsert(supabase: SupabaseClient, userId: string, db: ScopeDb, entry: Extract<OutboxEntry, { type: 'item.upsert' }>) {
   const { item } = entry
+  const existing = await loadServerItem(supabase, item.id)
+  const previousImagePath = existing?.image_path ?? null
 
-  const existingRes = await supabase.from('items').select('image_path').eq('id', item.id).maybeSingle()
-  if (existingRes.error) throw toSyncError(existingRes.error)
-  const previousImagePath = (existingRes.data as { image_path: string | null } | null)?.image_path ?? null
+  // Last write wins by edit time: a newer cloud copy from another device is kept instead
+  // of being overwritten by this older queued change.
+  if (existing && Date.parse(existing.updated_at) > Date.parse(item.updatedAt)) {
+    console.warn('[v0] sync conflict: kept the newer cloud item version')
+    return { conflict: true }
+  }
 
   let imagePath = item.imagePath
   if (item.imageDirty) {
-    if (item.imageData) {
-      imagePath = await uploadItemImage(supabase, userId, item.id, item.imageData)
-      if (previousImagePath && previousImagePath !== imagePath) {
-        await removeItemImages(supabase, [previousImagePath])
-      }
-    } else {
-      imagePath = null
-      if (previousImagePath) await removeItemImages(supabase, [previousImagePath])
-    }
+    imagePath = item.imageData ? await uploadItemImage(supabase, userId, item.id, item.imageData) : null
   }
 
   const row = {
@@ -170,7 +212,7 @@ async function applyItemUpsert(supabase: SupabaseClient, userId: string, db: Sco
     image_path: imagePath,
     is_favourite: item.isFavourite,
     created_at: item.createdAt,
-    updated_at: new Date().toISOString(),
+    updated_at: toIsoTimestamp(item.updatedAt),
   }
 
   let { error } = await supabase.from('items').upsert(row, { onConflict: 'id' })
@@ -187,6 +229,11 @@ async function applyItemUpsert(supabase: SupabaseClient, userId: string, db: Sco
   }
   if (error) throw toSyncError(error)
 
+  // The row now points at the new photo (or none), so the replaced file can be removed safely.
+  if (item.imageDirty && previousImagePath && previousImagePath !== imagePath) {
+    await removeItemImages(supabase, [previousImagePath])
+  }
+
   if (item.imageDirty || clearedLinks) {
     const cached = await db.get('items', item.id)
     if (cached) {
@@ -200,17 +247,43 @@ async function applyItemUpsert(supabase: SupabaseClient, userId: string, db: Sco
       })
     }
   }
+
+  return { conflict: false }
 }
 
-async function applyEntry(supabase: SupabaseClient, userId: string, db: ScopeDb, entry: OutboxEntry) {
+type ApplyResult = { conflict?: boolean }
+
+async function applyEntry(
+  supabase: SupabaseClient,
+  userId: string,
+  db: ScopeDb,
+  entry: OutboxEntry,
+): Promise<ApplyResult | void> {
   switch (entry.type) {
     case 'item.upsert':
       return applyItemUpsert(supabase, userId, db, entry)
 
     case 'item.delete': {
-      await supabase.from('items').delete().eq('id', entry.id)
-      if (entry.imagePath) await removeItemImages(supabase, [entry.imagePath])
-      return
+      const existing = await loadServerItem(supabase, entry.id)
+      const deletedAt = entry.deletedAt ?? new Date().toISOString()
+
+      if (existing) {
+        // Someone edited the item on another device after it was deleted here: the edit wins
+        // so the user's newer work is not thrown away.
+        if (Date.parse(existing.updated_at) > Date.parse(deletedAt)) {
+          console.warn('[v0] sync conflict: kept the item edited after it was deleted elsewhere')
+          return { conflict: true }
+        }
+
+        const { error } = await supabase.from('items').delete().eq('id', entry.id)
+        if (error) throw toSyncError(error)
+
+        const paths = Array.from(
+          new Set([existing.image_path, entry.imagePath].filter((path): path is string => Boolean(path))),
+        )
+        await removeItemImages(supabase, paths)
+      }
+      return { conflict: false }
     }
 
     case 'category.upsert': {
@@ -282,14 +355,27 @@ async function applyEntry(supabase: SupabaseClient, userId: string, db: ScopeDb,
   }
 }
 
-export type DrainResult = { processed: number; dropped: number; remaining: number; networkIssue: boolean; lastError: string | null }
+export type DrainResult = {
+  processed: number
+  dropped: number
+  conflicts: number
+  remaining: number
+  networkIssue: boolean
+  authIssue: boolean
+  lastError: string | null
+}
 
-/** Pushes queued changes to Supabase in order. Network failures stop the run and keep the rest queued. */
+/**
+ * Pushes queued changes to Supabase in order. Network failures stop the run and keep the rest
+ * queued; an expired session stops the run without dropping anything so it can retry after login.
+ */
 export async function drainOutbox(supabase: SupabaseClient, userId: string, db: ScopeDb): Promise<DrainResult> {
   const entries = await db.getAll('outbox')
   let processed = 0
   let dropped = 0
+  let conflicts = 0
   let networkIssue = false
+  let authIssue = false
   let lastError: string | null = null
 
   for (const entry of entries) {
@@ -297,11 +383,17 @@ export async function drainOutbox(supabase: SupabaseClient, userId: string, db: 
     if (typeof key !== 'number') continue
 
     try {
-      await applyEntry(supabase, userId, db, entry)
+      const outcome = await applyEntry(supabase, userId, db, entry)
+      if (outcome?.conflict) conflicts += 1
       await db.delete('outbox', key)
       processed += 1
     } catch (raw) {
       const error = toSyncError(raw)
+      if (isAuthIssue(error)) {
+        authIssue = true
+        lastError = 'Your session has expired. Log in again to keep syncing.'
+        break
+      }
       if (isNetworkIssue(error)) {
         networkIssue = true
         lastError = error.message
@@ -318,7 +410,7 @@ export async function drainOutbox(supabase: SupabaseClient, userId: string, db: 
   }
 
   const remaining = await db.count('outbox')
-  return { processed, dropped, remaining, networkIssue, lastError }
+  return { processed, dropped, conflicts, remaining, networkIssue, authIssue, lastError }
 }
 
 export async function fetchSignedUrls(supabase: SupabaseClient, paths: string[]) {

@@ -2,6 +2,7 @@ import type { EmailConfig, TransportName } from './types'
 
 const FALLBACK_NOREPLY = 'kahanhai.noreply@gmail.com'
 const FALLBACK_SUPPORT = 'kahanhai.support@gmail.com'
+const FALLBACK_TEAM = 'team.kahanhai@gmail.com'
 
 function resolveAppUrl(): string {
   const candidates = [
@@ -37,9 +38,17 @@ export function getSupportEmail(): string {
   return process.env.SUPPORT_EMAIL?.trim() || FALLBACK_SUPPORT
 }
 
+export function getTeamEmail(): string {
+  return process.env.TEAM_EMAIL?.trim() || FALLBACK_TEAM
+}
+
 export function isTransportConfigured(transport: TransportName): boolean {
   if (transport === 'noreply') {
     return Boolean(process.env.NOREPLY_EMAIL?.trim() && process.env.NOREPLY_APP_PASSWORD?.trim())
+  }
+  if (transport === 'team') {
+    // The team address has a fixed default, so only its Gmail app password has to be set.
+    return Boolean(process.env.TEAM_APP_PASSWORD?.trim())
   }
   return Boolean(process.env.SUPPORT_EMAIL?.trim() && process.env.SUPPORT_APP_PASSWORD?.trim())
 }
@@ -49,8 +58,10 @@ export function getEmailConfig(): EmailConfig {
     appUrl: getAppUrl(),
     noreplyEmail: getNoreplyEmail(),
     supportEmail: getSupportEmail(),
+    teamEmail: getTeamEmail(),
     noreplyConfigured: isTransportConfigured('noreply'),
     supportConfigured: isTransportConfigured('support'),
+    teamConfigured: isTransportConfigured('team'),
   }
 }
 
@@ -62,5 +73,7 @@ export function getAdminEmails(): string[] {
 }
 
 export function getTransportEmail(transport: TransportName): string {
-  return transport === 'noreply' ? getNoreplyEmail() : getSupportEmail()
+  if (transport === 'noreply') return getNoreplyEmail()
+  if (transport === 'team') return getTeamEmail()
+  return getSupportEmail()
 }

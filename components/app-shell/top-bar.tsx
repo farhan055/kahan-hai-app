@@ -3,6 +3,7 @@
 import { WifiOff } from 'lucide-react'
 import { ProfileMenu } from '@/components/app-shell/profile-menu'
 import { BrandLockup } from '@/components/brand/brand-lockup'
+import { LanguageToggle } from '@/components/i18n/language-toggle'
 import { useAppData } from '@/components/providers/app-data-provider'
 
 export function TopBar() {
@@ -26,6 +27,7 @@ export function TopBar() {
               Offline
             </span>
           ) : null}
+          <LanguageToggle />
           <ProfileMenu />
         </div>
       </div>

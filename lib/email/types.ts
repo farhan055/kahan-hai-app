@@ -9,14 +9,16 @@ export type EmailKind =
   | 'email_verification'
   | 'test'
 
-export type TransportName = 'noreply' | 'support'
+export type TransportName = 'noreply' | 'support' | 'team'
 
 export type EmailConfig = {
   appUrl: string
   noreplyEmail: string
   supportEmail: string
+  teamEmail: string
   noreplyConfigured: boolean
   supportConfigured: boolean
+  teamConfigured: boolean
 }
 
 export type RenderedEmail = {

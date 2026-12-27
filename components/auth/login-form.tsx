@@ -188,7 +188,7 @@ export function LoginForm({ googleEnabled, nextPath }: LoginFormProps) {
         className="h-12 w-full rounded-2xl border-border bg-card text-[15px] font-bold text-foreground hover:bg-muted"
       >
         <UserRound className="size-[18px]" aria-hidden />
-        Continue without an account
+        Continue as guest
       </Button>
     </div>
   )

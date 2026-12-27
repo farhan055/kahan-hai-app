@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { BrandLockup } from '@/components/brand/brand-lockup'
+import { LanguageToggle } from '@/components/i18n/language-toggle'
 import { cn } from '@/lib/utils'
 
 const TAGLINE = 'Dhoondhna choro, Kahan Hai se poucho!'
@@ -37,6 +38,7 @@ export function SiteFooter({ variant = 'page', className }: SiteFooterProps) {
             <p className="text-xs font-semibold leading-relaxed text-primary">{TAGLINE}</p>
           </div>
           <div className="flex flex-col items-center gap-1.5 sm:items-end">
+            <LanguageToggle />
             <nav aria-label="Legal" className="flex flex-wrap items-center justify-center gap-x-1 gap-y-1">
               <FooterLink href="/privacy-policy">Privacy Policy</FooterLink>
               <span aria-hidden className="text-border">
@@ -75,9 +77,12 @@ export function SiteFooter({ variant = 'page', className }: SiteFooterProps) {
           </span>
           <FooterLink href="/contact">Contact</FooterLink>
         </nav>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          © {year} Kahan Hai?. All rights reserved.
-        </p>
+        <div className="flex flex-col items-center gap-2 lg:items-end">
+          <LanguageToggle />
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            © {year} Kahan Hai?. All rights reserved.
+          </p>
+        </div>
       </div>
     </footer>
   )

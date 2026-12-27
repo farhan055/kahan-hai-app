@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { ShieldCheck } from 'lucide-react'
 import { AdminLoginForm } from '@/components/admin/admin-login-form'
 import { BrandLockup } from '@/components/brand/brand-lockup'
+import { LanguageToggle } from '@/components/i18n/language-toggle'
 import { FormMessage } from '@/components/ui/field'
 import { getAdminSession, isAdminConfigured } from '@/lib/admin/auth'
 
@@ -41,6 +42,10 @@ export default async function AdminLoginPage({
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-secondary via-secondary/70 to-transparent"
       />
+
+      <div className="absolute end-4 top-4 z-20 sm:end-6 sm:top-6">
+        <LanguageToggle />
+      </div>
 
       <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 py-10 sm:px-6">
         <div className="flex justify-center">

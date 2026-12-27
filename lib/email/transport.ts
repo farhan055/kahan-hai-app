@@ -16,17 +16,21 @@ type OutgoingEmail = {
 const TRANSPORT_LABELS: Record<TransportName, string> = {
   noreply: 'No-reply (NOREPLY_EMAIL / NOREPLY_APP_PASSWORD)',
   support: 'Support (SUPPORT_EMAIL / SUPPORT_APP_PASSWORD)',
+  team: 'Team Kahan Hai? (TEAM_EMAIL / TEAM_APP_PASSWORD)',
 }
 
 const fromNames: Record<TransportName, string> = {
   noreply: 'Kahan Hai? Team',
   support: 'Kahan Hai? Support',
+  team: 'Team Kahan Hai?',
 }
 
 const transporters = new Map<TransportName, Transporter>()
 
 function getPassword(transport: TransportName): string {
-  return (transport === 'noreply' ? process.env.NOREPLY_APP_PASSWORD : process.env.SUPPORT_APP_PASSWORD)?.trim() ?? ''
+  if (transport === 'noreply') return process.env.NOREPLY_APP_PASSWORD?.trim() ?? ''
+  if (transport === 'team') return process.env.TEAM_APP_PASSWORD?.trim() ?? ''
+  return process.env.SUPPORT_APP_PASSWORD?.trim() ?? ''
 }
 
 function getTransporter(transport: TransportName): Transporter {
