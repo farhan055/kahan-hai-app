@@ -3,6 +3,8 @@ import type { Metadata, Viewport } from 'next'
 import { cookies } from 'next/headers'
 import { Inter, Noto_Sans_Arabic } from 'next/font/google'
 import { LanguageProvider } from '@/components/i18n/language-provider'
+import { NativeAdBanner } from '@/components/native/native-ad-banner'
+import { NativeAppBridge } from '@/components/native/native-app-bridge'
 import { ServiceWorkerRegister } from '@/components/pwa/service-worker-register'
 import { PressFeedback } from '@/components/ui/press-feedback'
 import { LOCALE_COOKIE, localeDir, normalizeLocale } from '@/lib/i18n/locale'
@@ -66,6 +68,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  viewportFit: 'cover',
   colorScheme: 'light',
   themeColor: '#1769F5',
 }
@@ -90,6 +93,8 @@ export default async function RootLayout({
           {children}
           <PressFeedback />
           <ServiceWorkerRegister />
+          <NativeAppBridge />
+          <NativeAdBanner />
           {process.env.NODE_ENV === 'production' && <Analytics />}
         </LanguageProvider>
       </body>

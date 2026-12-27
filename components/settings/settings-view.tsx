@@ -6,6 +6,7 @@ import { BackupSection } from '@/components/settings/backup-section'
 import { PasswordSection } from '@/components/settings/password-section'
 import { PreferencesSection } from '@/components/settings/preferences-section'
 import { ProfileSection } from '@/components/settings/profile-section'
+import { NativeAdPrivacyControls } from '@/components/native/native-ad-privacy-controls'
 import { useAppData } from '@/components/providers/app-data-provider'
 import { PageLoading } from '@/components/ui/page-loading'
 
@@ -29,6 +30,7 @@ export function SettingsView() {
       <GuestMigrationSection />
       <SyncSection />
       <PreferencesSection />
+      <NativeAdPrivacyControls />
       <ExitSection />
 
       <footer className="mt-1 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card px-4 py-4">
