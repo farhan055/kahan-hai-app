@@ -57,8 +57,32 @@ function forwardEmailVerification(rawUrl: string) {
   }
 }
 
+function forwardPasswordReset(rawUrl: string) {
+  try {
+    const incoming = new URL(rawUrl)
+    if (
+      incoming.protocol !== AUTH_SCHEME ||
+      incoming.hostname !== 'auth' ||
+      incoming.pathname !== '/reset-password'
+    ) {
+      return false
+    }
+
+    window.location.replace(
+      new URL('/auth/reset-password', window.location.origin).toString(),
+    )
+    return true
+  } catch {
+    return false
+  }
+}
+
 function handleAuthDeepLink(rawUrl: string) {
-  return forwardAuthCallback(rawUrl) || forwardEmailVerification(rawUrl)
+  return (
+    forwardAuthCallback(rawUrl) ||
+    forwardEmailVerification(rawUrl) ||
+    forwardPasswordReset(rawUrl)
+  )
 }
 
 function openNotificationPath(value: unknown, router: ReturnType<typeof useRouter>) {

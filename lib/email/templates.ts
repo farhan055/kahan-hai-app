@@ -655,7 +655,7 @@ function renderPasswordReset(data: EmailData, config: EmailConfig): RenderedEmai
   const digits = String(data.verificationCode ?? '').replace(/\D/g, '').slice(0, 6)
   const verificationCode = digits.length === 6 ? digits : ''
   const displayCode = verificationCode ? `${verificationCode.slice(0, 3)} ${verificationCode.slice(3)}` : ''
-  const resetPageUrl = `${config.appUrl}/auth/reset-password`
+  const resetPageUrl = `${config.appUrl}/auth/open-reset-password`
   const subject = 'Your Kahan Hai? password reset code'
   const preheader = `Enter this single-use 6-digit code within ${expiresLabel} to choose a new password.`
 
