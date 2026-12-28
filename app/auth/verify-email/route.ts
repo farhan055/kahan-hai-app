@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
 
     await admin.from('email_verification_tokens').update({ used_at: nowIso }).eq('user_id', claimed.user_id).is('used_at', null)
 
-    return NextResponse.redirect(new URL('/auth/login?verified=success', origin))
+    return NextResponse.redirect('com.kahanhai.app://auth/verified')
   } catch (error) {
     console.error('[v0] Verify-email route failed', error)
     return NextResponse.redirect(failureUrl)
