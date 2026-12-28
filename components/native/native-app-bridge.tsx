@@ -1,3 +1,4 @@
+
 'use client'
 
 import { useEffect, useRef } from 'react'
@@ -36,6 +37,30 @@ function forwardAuthCallback(rawUrl: string) {
   }
 }
 
+function forwardEmailVerification(rawUrl: string) {
+  try {
+    const incoming = new URL(rawUrl)
+    if (
+      incoming.protocol !== AUTH_SCHEME ||
+      incoming.hostname !== 'auth' ||
+      incoming.pathname !== '/verified'
+    ) {
+      return false
+    }
+
+    window.location.replace(
+      new URL('/auth/login?verified=success', window.location.origin).toString(),
+    )
+    return true
+  } catch {
+    return false
+  }
+}
+
+function handleAuthDeepLink(rawUrl: string) {
+  return forwardAuthCallback(rawUrl) || forwardEmailVerification(rawUrl)
+}
+
 function openNotificationPath(value: unknown, router: ReturnType<typeof useRouter>) {
   if (typeof value !== 'string') return
   const path = safeNextPath(value)
@@ -68,7 +93,7 @@ export function NativeAppBridge() {
 
     retain(
       App.addListener('appUrlOpen', ({ url }) => {
-        forwardAuthCallback(url)
+        handleAuthDeepLink(url)
       }),
     )
 
@@ -91,7 +116,7 @@ export function NativeAppBridge() {
     )
 
     void App.getLaunchUrl().then((launch) => {
-      if (!disposed && launch?.url) forwardAuthCallback(launch.url)
+      if (!disposed && launch?.url) handleAuthDeepLink(launch.url)
     })
 
     if (Capacitor.getPlatform() === 'android') {
