@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "948955169629",
+    "project_id": "kahan-hai-53b93",
+    "storage_bucket": "kahan-hai-53b93.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:948955169629:android:9cda21cfe11c6bf92b9eb4",
+        "android_client_info": {
+          "package_name": "com.kahanhai.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBXTYnJ30u0aW6dFgF4jhqzMSJdtu-6SZA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
