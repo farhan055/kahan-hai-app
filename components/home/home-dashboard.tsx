@@ -1,7 +1,9 @@
+
 'use client'
 
 import Link from 'next/link'
 import { Camera, MapPin, Plus, Search } from 'lucide-react'
+import { Capacitor } from '@capacitor/core'
 import { CategoryGrid } from '@/components/home/category-grid'
 import { HeroBanner } from '@/components/home/hero-banner'
 import { SearchField } from '@/components/home/search-field'
@@ -13,10 +15,25 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { PageLoading } from '@/components/ui/page-loading'
 import { cn } from '@/lib/utils'
 
+const isNativeAndroid =
+  Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android'
+
 const TIPS = [
-  { icon: Camera, title: 'Snap a photo', text: 'Ek tasveer now beats ten minutes of hunting later.' },
-  { icon: MapPin, title: 'Be specific', text: '“Bedroom — top shelf of the wardrobe” beats “somewhere”.' },
-  { icon: Search, title: 'Just search', text: 'Type any name, room or category and find it in seconds.' },
+  {
+    icon: Camera,
+    title: 'Snap a photo',
+    text: 'Ek tasveer now beats ten minutes of hunting later.',
+  },
+  {
+    icon: MapPin,
+    title: 'Be specific',
+    text: '“Bedroom — top shelf of the wardrobe” beats “somewhere”.',
+  },
+  {
+    icon: Search,
+    title: 'Just search',
+    text: 'Type any name, room or category and find it in seconds.',
+  },
 ]
 
 export function HomeDashboard() {
@@ -24,26 +41,63 @@ export function HomeDashboard() {
 
   if (status === 'loading') return <PageLoading />
 
-  const fullName = [profile.firstName || user?.firstName, profile.lastName || user?.lastName]
+  const fullName = [
+    profile.firstName || user?.firstName,
+    profile.lastName || user?.lastName,
+  ]
     .filter(Boolean)
     .join(' ')
+
   const favourites = items.filter((item) => item.isFavourite)
   const favouriteCount = favourites.length
   const recent = items.slice(0, 4)
 
   return (
-    <div className="fade-up flex flex-col gap-7 md:gap-8">
-      <header className="flex flex-col gap-4">
+    <div
+      className={cn(
+        'fade-up flex flex-col gap-7 md:gap-8',
+        isNativeAndroid && 'gap-5',
+      )}
+    >
+      <header
+        className={cn(
+          'flex flex-col gap-4',
+          isNativeAndroid && 'gap-4',
+        )}
+      >
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-sm font-bold text-primary">{mode === 'guest' ? 'Guest mode' : 'Kahan Hai?'}</p>
-            <h1 className="mt-1 text-2xl font-extrabold leading-tight tracking-tight text-foreground text-balance sm:text-3xl">
-              {fullName ? `Welcome back, ${fullName}` : 'Welcome to Kahan Hai?'}
+            <p
+              className={cn(
+                'text-sm font-bold text-primary',
+                isNativeAndroid && 'text-[13px]',
+              )}
+            >
+              {mode === 'guest' ? 'Guest mode' : 'Kahan Hai?'}
+            </p>
+
+            <h1
+              className={cn(
+                'mt-1 text-2xl font-extrabold leading-tight tracking-tight text-foreground text-balance sm:text-3xl',
+                isNativeAndroid && 'mt-1 text-[23px] leading-[1.2]',
+              )}
+            >
+              {fullName
+                ? `Welcome back, ${fullName}`
+                : 'Welcome to Kahan Hai?'}
             </h1>
-            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
+
+            <p
+              className={cn(
+                'mt-1.5 text-sm leading-relaxed text-muted-foreground sm:text-[15px]',
+                isNativeAndroid && 'mt-2 text-[13px] leading-5',
+              )}
+            >
               {items.length === 0
                 ? 'Save your first cheez and never wonder where it went again.'
-                : `${items.length} ${items.length === 1 ? 'item' : 'items'} saved · ${favouriteCount} favourite${
+                : `${items.length} ${
+                    items.length === 1 ? 'item' : 'items'
+                  } saved · ${favouriteCount} favourite${
                     favouriteCount === 1 ? '' : 's'
                   }`}
             </p>
@@ -51,7 +105,10 @@ export function HomeDashboard() {
 
           <Link
             href="/items/new"
-            className={cn(buttonVariants(), 'hidden h-11 shrink-0 rounded-xl px-5 text-[15px] font-bold sm:inline-flex')}
+            className={cn(
+              buttonVariants(),
+              'hidden h-11 shrink-0 rounded-xl px-5 text-[15px] font-bold sm:inline-flex',
+            )}
           >
             <Plus className="size-5" aria-hidden />
             Add Item
@@ -71,7 +128,13 @@ export function HomeDashboard() {
           title="No items saved yet"
           description="Start with something you always misplace — charger, passport, keys. Add a photo and the exact spot you keep it."
           action={
-            <Link href="/items/new" className={cn(buttonVariants(), 'h-11 rounded-xl px-5 text-[15px] font-bold')}>
+            <Link
+              href="/items/new"
+              className={cn(
+                buttonVariants(),
+                'h-11 rounded-xl px-5 text-[15px] font-bold',
+              )}
+            >
               <Plus className="size-5" aria-hidden />
               Add your first item
             </Link>
@@ -100,10 +163,17 @@ export function HomeDashboard() {
         </>
       )}
 
-      <section aria-labelledby="tips-title">
-        <h2 id="tips-title" className="text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
+      <section
+        aria-labelledby="tips-title"
+        className={cn(isNativeAndroid && 'hidden')}
+      >
+        <h2
+          id="tips-title"
+          className="text-lg font-extrabold tracking-tight text-foreground sm:text-xl"
+        >
           Quick tips
         </h2>
+
         <ul className="mt-4 grid gap-3 sm:grid-cols-3">
           {TIPS.map(({ icon: Icon, title, text }) => (
             <li key={title}>
@@ -111,9 +181,14 @@ export function HomeDashboard() {
                 <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-primary">
                   <Icon className="size-5" aria-hidden />
                 </span>
+
                 <span>
-                  <span className="block text-sm font-bold text-foreground">{title}</span>
-                  <span className="mt-0.5 block text-sm leading-relaxed text-muted-foreground">{text}</span>
+                  <span className="block text-sm font-bold text-foreground">
+                    {title}
+                  </span>
+                  <span className="mt-0.5 block text-sm leading-relaxed text-muted-foreground">
+                    {text}
+                  </span>
                 </span>
               </Card>
             </li>
